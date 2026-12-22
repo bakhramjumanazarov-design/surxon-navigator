@@ -139,11 +139,11 @@ function applyName(x) {
   const old = S.roads.name[s.e], ch = old ? [s.e] : streetChain(s.e); for (const e of ch) { S.roads.name[e] = i + 1; S.roads.fl[e] &= ~32; }
   for (const e of ch) S.data.my.features.push({ type: 'Feature', properties: { n: x.n }, geometry: { type: 'LineString', coordinates: S.roads.geom(e * 2) } });
 }
-function loadMyNames() { S.data.my = empty(); for (const x of store.get('names', [])) applyName(x); if (S.map) setData('my', S.data.my); }
+function loadMyNames() { S.data.my = empty(); window.applyKad?.(); for (const x of store.get('names', [])) applyName(x); if (S.map) setData('my', S.data.my); }
 function nameSheet(p, e) {
   const sh = $('sheet'), cur = S.roads.nameOf(e).name, len = streetChain(e).reduce((a, x) => a + S.roads.len[x], 0);
-  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${cur ? 'Koʻcha nomini tuzatish' : 'Koʻchaga nom qoʻyish'}</h2><p>${cur ? esc(cur) : 'Lavhadagi nomni yozing. Koʻchaning ' + fmtDist(len) + ' qismiga qoʻyiladi.'}</p><input id="nm" maxlength="60" autocomplete="off" placeholder="Masalan: Navroʻz koʻchasi"><div class="acts"><button class="p">Saqlash</button><a href="https://yandex.com/maps/?ll=${p[0]},${p[1]}&z=18&l=map" target="_blank" rel="noopener">Yandexda koʻrish</a><a href="https://www.openstreetmap.org/edit#map=19/${p[1].toFixed(6)}/${p[0].toFixed(6)}" target="_blank" rel="noopener">Hammaga qoʻshish (OSM)</a></div>`;
-  sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true; $('nm').focus();
+  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${cur ? 'Koʻcha nomini tuzatish' : 'Koʻchaga nom qoʻyish'}</h2><p>${cur ? esc(cur) : 'Lavhadagi nomni yozing. Koʻchaning ' + fmtDist(len) + ' qismiga qoʻyiladi.'}</p><input id="nm" maxlength="60" autocomplete="off" placeholder="Masalan: Navroʻz koʻchasi"><p class="hint">Yozmasdan: maydonni bosib turing, <b>Scan Text</b> (Сканировать текст) ni tanlab, kamerani lavhaga tuting.</p><div id="sg"></div><div class="acts"><button class="p">Saqlash</button><a href="https://yandex.com/maps/?ll=${p[0]},${p[1]}&z=18&l=map" target="_blank" rel="noopener">Yandexda koʻrish</a><a href="https://www.openstreetmap.org/edit#map=19/${p[1].toFixed(6)}/${p[0].toFixed(6)}" target="_blank" rel="noopener">Hammaga qoʻshish (OSM)</a></div>`;
+  sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true; loadOff().then(() => offSuggest(p));
   sh.querySelector('.p').onclick = () => { const n = $('nm').value.trim().replace(/['`‘’]/g, 'ʻ'); if (!n) return; const x = { n, p }, L = store.get('names', []); L.push(x); store.set('names', L); applyName(x); setData('my', S.data.my); buildIndexAdd(n, p); sh.hidden = true; if (S.fix) showWhere(S.fix); note(`“${n}” saqlandi`, 'info', 3000); };
 }
 function buildIndexAdd(n, p) { if (INDEX) INDEX.push({ n, k: 'koʻcha', p, ci: S.info.counties.indexOf(county(p)), w: 3, f: fold(n), g: '' }); }

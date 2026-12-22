@@ -1,3 +1,4 @@
+import os
 import pyarrow.parquet as pq,shapely,numpy as np,json,re,pickle,collections as C,sys,time
 from names import ov,fix
 t0=time.time();log=lambda *a:print(round(time.time()-t0),*a,flush=True)
@@ -15,6 +16,8 @@ def w(n,it):
     log(n,len(G))
 km2=lambda g:shapely.area(g)*111*85
 def roads():
+    BO=pickle.load(open('bolak.pkl','rb')) if os.path.exists('bolak.pkl') else {}
+    if os.path.exists('chiziqsiz.pkl'):w('stn',((shapely.Point(p),dict(n=n,_z=14)) for n,p,c in pickle.load(open('chiziqsiz.pkl','rb'))))
     NM,REF,src=pickle.load(open('roadnames.pkl','rb'));R,_=pickle.load(open('seg.pkl','rb'))
     g=rnd(shapely.from_wkb(pq.read_table('ov_segment.parquet',columns=['geometry'])['geometry'].to_numpy(zero_copy_only=False)))
     MZ=dict(motorway=5,trunk=5,primary=6,secondary=8,tertiary=10,unclassified=11,residential=12,living_street=13,service=13,track=12)
@@ -27,7 +30,14 @@ def roads():
             for x in a[10] or []:
                 h=(x['when'] or {}).get('heading')
                 if x['access_type']=='denied' and h and not x['when'].get('mode'):ow=1 if h=='backward' else -1
-            yield q,dict(_z=8 if c=='rail' else MZ.get(c,13),c=c,n=NM[i],r=REF[i],b=1 if 'is_bridge' in F else None,t=1 if 'is_tunnel' in F else None,o=ow,u=1 if sf and sf<={'unpaved','gravel','dirt'} else None,x=1 if 'is_under_construction' in F else None)
+            pr=dict(_z=8 if c=='rail' else MZ.get(c,13),c=c,n=NM[i],r=REF[i],b=1 if 'is_bridge' in F else None,t=1 if 'is_tunnel' in F else None,o=ow,u=1 if sf and sf<={'unpaved','gravel','dirt'} else None,x=1 if 'is_under_construction' in F else None)
+            if i in BO:                          # bir qismi rasmiy nomlangan yo'l: bo'laklab chiqaramiz
+                L=[]
+                for n,p in BO[i]:
+                    if L and L[-1][0]==n and tuple(L[-1][1][-1])==tuple(p[0]):L[-1][1]+=[tuple(z) for z in p[1:]]
+                    else:L.append([n,[tuple(z) for z in p]])
+                for n,p in L:yield shapely.linestrings(np.array(p)*1e-6),dict(pr,n=n)
+            else:yield q,pr
     w('roads',it())
 def wname(n):
     if not n:return n

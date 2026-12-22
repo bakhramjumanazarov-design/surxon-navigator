@@ -24,8 +24,17 @@ Bitta papkada, `uz.wkb` (mamlakat chegarasi) va `uz.geojson` (12 km zaxira bilan
 
 ## Koʻcha nomlari
 
-Nomlar OpenStreetMap va Overture'dan olinadi. Nomsiz koʻchaga nom faqat yonidagi kamida 3 ta uy manzili bir xil koʻchani koʻrsatganda qoʻyiladi va ilovada “nomi taxminiy” deb belgilanadi. Nomi maʼlum koʻchalarda sinalganda bu usul 89,6% hollarda toʻgʻri chiqdi.
+Uch manba, ishonchlilik tartibida:
+
+1. **Hokimlik va kengash qarorlari (lex.uz, 2021–2026).** `lex/find.py`, `lex/dl2.py` qarorlarni topadi va yuklaydi. `lex/koord.py` boshi va oxiri koordinatasi berilgan koʻchalarni, `lex/prs.py` + `lex/all.py` mahalla boʻyicha roʻyxatlarni oʻqiydi.
+   - `qoy.py` koordinatali koʻchani yoʻl tarmogʻiga joylaydi: ikki nuqta orasidagi haqiqiy yoʻl topiladi va uzunligi toʻgʻri chiziqqa mos boʻlsagina nom qoʻyiladi.
+   - Hujjat ikki sinovdan oʻtadi: bir mahalla koʻchalari yonma-yon turishi va “berk koʻcha” haqiqatan boshi berk joyga tushishi kerak. Birinchisidan oʻtmagan hujjat tashlanadi, ikkinchisidan oʻtmagani “taxminiy” deb belgilanadi.
+   - Koordinatasiz koʻchalar mahallasi bilan qidiruvga qoʻshiladi (`rasmiy.py`, `rbin.py`).
+2. **OpenStreetMap va Overture** nomlari.
+3. **Uy manzillari boʻyicha hisoblangan** nomlar (kamida 3 manzil, “nomi taxminiy”): nomi maʼlum koʻchalarda 89,6% toʻgʻri.
+
+`docs/nomlar.js` qoʻshimcha ravishda Kadastr agentligining ochiq geoportalidan foydalanuvchi bosganda uning atrofidagi manzillarni oʻqiydi (portal faqat Oʻzbekistondan ochiladi).
 
 ## Manbalar
 
-© OpenStreetMap hissadorlari (ODbL), Overture Maps Foundation 2026-12-16. Contains modified Copernicus Sentinel data 2026. Internet borida: Esri World Imagery, AWS Terrain Tiles (Mapzen), jonli tirbandlik uchun Yandex Xaritalar vidjeti. Belgilar: Maki (Mapbox, CC0).
+Rasmiy koʻcha nomlari: lex.uz. © OpenStreetMap hissadorlari (ODbL), Overture Maps Foundation 2026-12-16. Contains modified Copernicus Sentinel data 2026. Internet borida: Esri World Imagery, AWS Terrain Tiles (Mapzen), jonli tirbandlik uchun Yandex Xaritalar vidjeti. Belgilar: Maki (Mapbox, CC0).

@@ -1,0 +1,8 @@
+// soxta ArcGIS REST: haqiqiy portal bu serverdan ochilmagani uchun kodni shu bilan sinaymiz
+const http=require('http'),A=require(process.env.MJ);const reg='Samarqand viloyati, Samarqand shahri, ';
+exports.mock=(port,mode)=>http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),p=u.pathname,g=k=>u.searchParams.get(k);const H={'content-type':'application/json'};if(mode!=='nocors')H['access-control-allow-origin']='*';const out=j=>{r.writeHead(200,H);r.end(JSON.stringify(j))};
+if(mode==='token')return out({error:{code:499,message:'Token Required'}});
+if(p==='/rs')return out({folders:['UZKAD','Utilities','Fon'],services:[{name:'Chegara',type:'MapServer'}]});if(p==='/rs/UZKAD')return out({services:[{name:'UZKAD/TURAR_UZKAD_DB16',type:'MapServer'},{name:'UZKAD/NOTURAR_UZKAD_DB16',type:'MapServer'}]});if(p==='/rs/Fon')return out({services:[{name:'Fon/Rasm',type:'ImageServer'}]});
+if(p.endsWith('MapServer'))return out({layers:[{id:0,name:p.includes('TURAR')?'Turar joy uchastkalari':'Tumanlar',subLayerIds:null}]});
+if(p.endsWith('/query')){exports.n=(exports.n||0)+1;if(!p.includes('/TURAR'))return out({features:[]});const [x0,y0,x1,y1]=g('geometry').split(',').map(Number);const L=A.filter(a=>a[0]>x0&&a[0]<x1&&a[1]>y0&&a[1]<y1),o=+(g('resultOffset')||0),c=Math.min(+(g('resultRecordCount')||1000),700),S=L.slice(o,o+c);
+return out({features:S.map(a=>({attributes:{objectid:1,kadastr_raqami:'14:01:01:01:01:0001',manzil:reg+a[2]+', '+a[3]+'-uy'},...(g('returnGeometry')==='true'?{geometry:{rings:[[[a[0]-1e-4,a[1]-1e-4],[a[0]+1e-4,a[1]-1e-4],[a[0]+1e-4,a[1]+1e-4],[a[0]-1e-4,a[1]+1e-4],[a[0]-1e-4,a[1]-1e-4]]]}}:{})})),...(o+c<L.length?{exceededTransferLimit:true}:{})})}r.writeHead(404);r.end()}).listen(port);

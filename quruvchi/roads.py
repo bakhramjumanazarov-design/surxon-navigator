@@ -1,3 +1,4 @@
+import os,sys
 # Yo'llar: nomlarni to'ldirish + marshrut grafi (bazaviy tarmoq + viloyat bo'laklari)
 import pyarrow.parquet as pq,shapely,numpy as np,pickle,re,collections as C,json,gzip,struct,sys,time
 from names import ov,osm,fix,pick,strn
@@ -148,7 +149,7 @@ def nid(c):
     return nodes[c]
 BASE={'motorway','trunk','primary','secondary','tertiary'}
 order=sorted(np.where(road&inuz)[0],key=lambda i:(0,0) if R[i]['class'] in BASE else (1,reg[i]))
-E=[];ps=[];pe=0;cur=None
+E=[];ES=[];ps=[];pe=0;cur=None
 for i in order:
     a=R[i];key='baza' if a['class'] in BASE else rk[reg[i]]
     if key!=cur:ps.append((key,len(E)));cur=key
@@ -177,8 +178,19 @@ for i in order:
             if cov(bt,f):sp=v
         fl=fl0|(0 if denied(a,f,'forward') else 1)|(0 if denied(a,f,'backward') else 2)|(4 if rb else 0)
         A,B=nid(c0),nid(c1);seen.append((c0,c1,len(E)))
-        E.append((A,B,nidx(n),ridx(REF[i]),CLS.index(a['class']),min(int(sp),255),fl|(32 if src[i]==1 else 0),np.round(P*1e6).astype(np.int32)))
+        ES.append(i);E.append((A,B,nidx(n),ridx(REF[i]),CLS.index(a['class']),min(int(sp),255),fl|(32 if src[i]==1 else 0),np.round(P*1e6).astype(np.int32)))
     segE[a['id']]=seen
+if '--dev' in sys.argv:pickle.dump((E,ES,names,refs,len(nodes),CLS),open('edges.pkl','wb'),protocol=5);log('edges.pkl');sys.exit()
+if os.path.exists('lex/koord.json'):   # rasmiy, koordinatali nomlar (2025-2026-yilgi qarorlar)
+    from qoy import official
+    OF=official(E,names,CLS,len(nodes))
+    for e,(n,w) in OF.items():x=E[e];E[e]=x[:2]+(nidx(n),)+x[3:6]+((x[6]&~32)|(0 if w else 32),)+x[7:]
+    # xarita plitkalari uchun: qaysi segmentning qaysi bo'lagi qanday nomlandi
+    SP=C.defaultdict(list)
+    for e in OF:SP[ES[e]]
+    for e,i in enumerate(ES):
+        if i in SP:SP[i].append((E[e][2],E[e][7]))
+    pickle.dump({i:[(names[n-1] if n else None,p) for n,p in v] for i,v in SP.items()},open('bolak.pkl','wb'));log('rasmiy nom qoʻyilgan qirra',len(OF),'aniq',sum(w for n,w in OF.values()));import qoy;pickle.dump(qoy.MISS,open('chiziqsiz.pkl','wb'))
 log('qirra',len(E),'tugun',len(nodes),'nom',len(names),'ref',len(refs),refs[:40])
 assert len(names)<65535
 TR=[]

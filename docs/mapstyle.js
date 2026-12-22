@@ -60,6 +60,7 @@ function mapStyle({ night, sat, online, relief, data }) {
   L.push({ id: 'n-cams', type: 'symbol', source: 'cams', minzoom: 12.5, layout: T(['get', 't'], 11, { 'text-font': B, 'text-allow-overlap': true }), paint: { 'text-color': '#fff' } });
   v('n-lake', 'symbol', 'wlabel', ['all', z, ['>', ['get', 'z'], 9]], pt(wtx), T(['get', 'n'], w(6, 11.5, 12, 15), { 'text-font': I, 'symbol-sort-key': ['get', 'z'], 'text-padding': 1 }), { minzoom: 5 });
   const kind = (...q) => ['in', ['get', 'k'], ['literal', q]];
+  v('n-stn', 'symbol', 'stn', null, pt(), T(['get', 'n'], w(15, 10.5, 18, 13), { 'text-font': R, 'text-padding': 6 }), { minzoom: 15.2 });
   v('n-ham', 'symbol', 'divs', kind('hamlet', 'mahalla'), pt(['case', ['==', ['get', 'k'], 'mahalla'], sat ? '#e6dcff' : night ? '#a99bc9' : '#6d5b95', txt]), T(['get', 'n'], 12.5), { minzoom: 12 });
   v('n-vil', 'symbol', 'divs', kind('village'), pt(), T(['get', 'n'], w(10, 11.5, 15, 17)), { minzoom: 10 });
   v('n-lakeb', 'symbol', 'wlabel', ['all', z, ['<=', ['get', 'z'], 9]], pt(wtx), T(['get', 'n'], w(6, 12, 9, 14, 13, 19), { 'text-font': I, 'symbol-sort-key': ['get', 'z'], 'text-padding': 0, 'text-max-width': 7 }), { minzoom: 5 });

@@ -49,6 +49,10 @@ def info():
     for a,k in zip(A,c):B[(a[0],k)].append(a[1:])
     for (n,k),v in B.items():
         m=np.median(np.array(v),axis=0);x,y=min(v,key=lambda q:(q[0]-m[0])**2+(q[1]-m[1])**2);st.append([g['names'][n-1],round(x,5),round(y,5),k])
+    if os.path.exists('chiziqsiz.pkl'):
+        Q=pickle.load(open('chiziqsiz.pkl','rb'));have={(x[0],x[3]) for x in st};cq=ci([q[1] for q in Q])
+        for (n,p,_),k in zip(Q,cq):
+            if (n,k) not in have:have.add((n,k));st.append([n,p[0],p[1],k])
     for n,o in(('info',I),('qidiruv',dict(st=st,poi=poi))):
         b=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode();open(f'{D}/baza.{n}.bin','wb').write(gzip.compress(b,9,mtime=0));print(n,round(len(b)/1e6,1),'->',round(os.path.getsize(f'{D}/baza.{n}.bin')/1e6,1),'MB')
     print('joy',len(J),'obyekt',len(poi),'kocha',len(st),'radar',len(cams),'notekislik',len(I['bumps']),'temir yol kesishma',len(I['rx']))
@@ -99,7 +103,7 @@ def meta():
     F={}
     for f in sorted(os.listdir(D)):
         b=open(f'{D}/{f}','rb').read();F[f]=dict(b=len(b),h=hashlib.sha1(b).hexdigest()[:10]);assert len(b)<99e6,(f,len(b))
-    pk=[dict(k='baza',nom='Asosiy yoʻllar va qidiruv (butun mamlakat)',f=['baza.info.bin','baza.yol.bin','baza.qidiruv.bin','baza.xarita.pmtiles'],s=[x for x in['baza.surat.pmtiles'] if x in F])]
+    pk=[dict(k='baza',nom='Asosiy yoʻllar va qidiruv (butun mamlakat)',f=['baza.info.bin','baza.yol.bin','baza.qidiruv.bin','baza.rasmiy.bin','baza.xarita.pmtiles'],s=[x for x in['baza.surat.pmtiles'] if x in F])]
     for k in sorted(RG,key=lambda k:NOM[k]):pk.append(dict(k=k,nom=NOM[k],f=[f'{k}.xarita.pmtiles',f'{k}.yol.bin'],s=[x for x in[f'{k}.surat.pmtiles'] if x in F],z10=[f'{x},{y}' for x,y in Z10[k]]))
     json.dump(dict(sana='2026-yil 16-dekabr',files=F,packs=pk),open('out/paket.json','w'),ensure_ascii=False,separators=(',',':'));print('jami MB',round(sum(v['b'] for v in F.values())/1e6),[(k,round(v['b']/1e6,1)) for k,v in F.items()])
 for a in sys.argv[1:]:globals()[a]()

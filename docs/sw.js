@@ -1,6 +1,6 @@
 // Ilova qobig'i: avval tarmoq, bo'lmasa kesh. Xarita fayllari (pmtiles) app.js tomonidan saqlanadi.
-const C = 'qobiq-5';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'nav.js', 'mapstyle.js', 'paket.json', 'store.js', 'icons.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/pmtiles.js'];
+const C = 'qobiq-7';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'nav.js', 'mapstyle.js', 'paket.json', 'store.js', 'icons.js', 'nomlar.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/pmtiles.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(L => Promise.all(L.filter(n => n.startsWith('qobiq-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

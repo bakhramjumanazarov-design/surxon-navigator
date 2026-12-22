@@ -16,7 +16,7 @@ const S = {
 let UPD = null;                                 // yangi nashr: {txt, L:[Pack]}
 async function updatePacks() {
   if (!UPD || UPD.on) return; UPD.on = true; const all = UPD.L.reduce((a, f) => a + f.size, 0); let base = 0;
-  try { for (const f of UPD.L) { await f.save(n => note(`Yangi xarita yuklanmoqda: ${Math.round((base + n) / 1e6)} / ${mb(all)}`, 'info')); base += f.size; } localStorage.setItem('sx-paket', UPD.txt); note('Xarita yangilandi.', 'info', 3000); if (!S.route) setTimeout(() => location.reload(), 1500); }
+  try { for (const f of UPD.L) { await f.save(n => note(`Yangi xarita yuklanmoqda: ${Math.round((base + n) / 1e6)} / ${mb(all)}`, 'info')); base += f.size; } localStorage.setItem('sx-paket', UPD.txt); if (!S.route && !(S.fix?.speed > 1)) { note('Xarita yangilandi, qayta ochilmoqda.', 'info', 3000); setTimeout(() => location.reload(), 1800); } else note('Xarita yangilandi. Ilovani keyingi ochganingizda yangi nomlar chiqadi.', 'info', 7000); }
   catch (e) { console.warn(e); UPD.on = false; note('Yangilash uzildi, eski xarita ishlayveradi.', 'info', 5000); }
 }
 let PK, F = {}, BYZ = new Map();                // PK: paket.json, F: fayl nomi -> Pack
@@ -317,12 +317,13 @@ function stopNav() {
 let destM, viaM = [], chooseId = 0;
 const pin = (p, c) => new maplibregl.Marker({ color: c }).setLngLat(p).addTo(S.map);
 async function choose(d) {                      // d: {n, sub, p, x?: {t,h,a,s}}
+  if (d.x?.of === 2) { S.addVia = false; const sh = $('sheet'); sh.dataset.v = ''; sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${esc(d.n)}</h2><p>${esc([d.sub, d.x.s].filter(Boolean).join(' · '))}</p><p>Hokimlik qarorida bor koʻcha. Mahallasining xaritadagi oʻrni topilmagani uchun yoʻl koʻrsatib boʻlmaydi.</p>`; sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true; return; }
   if (S.addVia) { S.addVia = false; if (S.via.length < 4) { S.via.push(d); viaM.push(pin(d.p, '#e07b1f')); } d = S.dest; } else { S.dest = d; S.via = []; viaM.forEach(m => m.remove()); viaM = []; }
   const id = ++chooseId; destM?.remove(); destM = pin(d.p, '#d8342b'); S.follow = false; $('b-me').classList.remove('on');
   const from = S.fix?.p || S.map.getCenter().toArray(), sh = $('sheet'); sh.dataset.v = 'dest'; S.plan = null; S.alts = [];
   const paint = (busy) => {
     const [x, y] = d.p, R = S.plan, X = d.x || {};
-    sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${esc(d.n)}</h2><p>${esc([d.sub, X.s, X.a].filter(Boolean).join(' · '))}</p>${X.h ? `<p>Ish vaqti: ${esc(X.h)}</p>` : ''}${X.t ? `<p><a class="tel" href="tel:${esc(X.t.replace(/[^+\d]/g, ''))}">${esc(X.t)}</a></p>` : ''}${S.via.length ? `<p>Orqali: ${esc(S.via.map(v => v.n).join(', '))}</p>` : ''}` +
+    sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${esc(d.n)}</h2><p>${esc([d.sub, X.s, X.a].filter(Boolean).join(' · '))}</p>${X.of ? '<p>Hokimlik qarorida bor koʻcha. Aniq chizigʻi hali nomaʼlum, shuning uchun yoʻl mahallasigacha koʻrsatiladi.</p>' : ''}${X.h ? `<p>Ish vaqti: ${esc(X.h)}</p>` : ''}${X.t ? `<p><a class="tel" href="tel:${esc(X.t.replace(/[^+\d]/g, ''))}">${esc(X.t)}</a></p>` : ''}${S.via.length ? `<p>Orqali: ${esc(S.via.map(v => v.n).join(', '))}</p>` : ''}` +
       (busy ? '<p class="big">Yoʻl hisoblanmoqda…</p>' : S.alts.length ? `<div class="alts">${S.alts.map((r, i) => `<button data-a="${i}" class="${r === R ? 'sel' : ''}"><b>${fmtTime(r.time)}</b><span>${fmtDist(r.length)}${i === 0 ? ' · eng tez' : ''}</span></button>`).join('')}</div>${S.fix ? '' : '<p>GPS hali yoʻq, hisob xarita markazidan.</p>'}${R.gap > 60 ? `<p>Yoʻl manzildan ${fmtDist(R.gap)} narida tugaydi.</p>` : ''}` : '<p class="big">Bu joyga avtomobil yoʻli topilmadi</p>') +
       `<div class="acts">${R ? `<button class="p" ${S.fix ? '' : 'disabled style="opacity:.5"'}>Yoʻlga chiqish</button><button class="s">Sinab koʻrish</button><button class="v">Oraliq nuqta</button>` : ''}<button class="h">Joyni yuborish</button><a href="yandexnavi://build_route_on_map?lat_to=${y}&lon_to=${x}">Yandex Navigator</a></div>`;
     sh.hidden = false; $('where').hidden = true; const q = c => sh.querySelector(c);
@@ -351,13 +352,15 @@ const CY = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж:
 const fold = s => s.toLowerCase().replace(/[\u0400-\u04ff]/g, c => CY[c] ?? c).replace(/[^a-z0-9 ]/g, '').replace(/h/g, 'x').replace(/q/g, 'k').replace(/w/g, 'v').trim();
 let INDEX, indexing;
 const CHIPS = [['fuel', 'Zapravka'], ['food,cafe,tea,fast', 'Ovqatlanish'], ['pharm', 'Dorixona'], ['hospital,clinic', 'Shifoxona'], ['mosque', 'Masjid'], ['atm,bank,money', 'Bank, bankomat'], ['auto,wash', 'Avtoservis'], ['hotel', 'Mehmonxona'], ['market,mall,super,shop', 'Doʻkon, bozor'], ['charge', 'Elektr quvvat'], ['wc', 'Hojatxona'], ['park_car', 'Turargoh'], ['police', 'Ichki ishlar'], ['sight,museum,view', 'Diqqatga sazovor']];
+const PG = {};
 function buildIndex() {
   return indexing ??= (async () => {
     const Q = JSON.parse(new TextDecoder().decode(await F['baza.qidiruv.bin'].unzip())), C = S.info.counties, W = { cap: 0, city: .3, town: 1, village: 2 };
+    let tk = performance.now(); const br = async () => { if (performance.now() - tk > 14) { await sleep(6); tk = performance.now(); } };
     const A = S.info.places.map(p => ({ n: p[0], k: KIND[p[1]] || p[1], p: [p[2], p[3]], ci: p[4], w: W[p[1]] ?? 3, f: fold(p[0]), g: fold(p[5] || '') }));
-    await sleep(0); for (const p of Q.st) A.push({ n: p[0], k: 'koʻcha', p: [p[1], p[2]], ci: p[3], w: 3, f: fold(p[0]), g: '' });
-    await sleep(0); for (const p of Q.poi) A.push({ n: p[0], k: POIK[p[1]] || 'joy', c: p[1], p: [p[2], p[3]], ci: p[4], w: ['air', 'suv', 'market', 'uni', 'hospital', 'rail', 'metro'].includes(p[1]) ? 2.5 : 4, x: { a: p[5], s: p[6], t: p[7], h: p[8] }, f: fold(p[0]), g: fold(POIK[p[1]] || '') });
-    INDEX = A; for (const x of store.get('names', [])) buildIndexAdd(x.n, x.p); void C;
+    for (const p of Q.st) { await br(); A.push({ n: p[0], k: 'koʻcha', p: [p[1], p[2]], ci: p[3], w: 3, f: fold(p[0]), g: '' }); }
+    for (const p of Q.poi) { await br(); A.push({ n: p[0], k: POIK[p[1]] || 'joy', c: p[1], p: [p[2], p[3]], ci: p[4], w: ['air', 'suv', 'market', 'uni', 'hospital', 'rail', 'metro'].includes(p[1]) ? 2.5 : 4, x: { a: p[5], s: p[6], t: p[7], h: p[8] }, f: fold(p[0]), g: PG[p[1]] ??= fold(POIK[p[1]] || '') }); }
+    if (window.loadOff || typeof loadOff === 'function') { await loadOff(); await offIndex(A, br); } INDEX = A; for (const x of store.get('names', [])) buildIndexAdd(x.n, x.p); void C;
   })().catch(e => { indexing = null; throw e; });
 }
 const inName = x => x.ci >= 0 ? cname(S.info.counties[x.ci]) : '';
@@ -365,11 +368,14 @@ function near(a, b) {                           // bitta-ikkita harf xatosiga ch
   const m = a.length <= 4 ? 0 : a.length < 8 ? 1 : 2; if (!m || Math.abs(a.length - b.length) > m) return false; let p = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) { const q = [i]; let mn = i; for (let j = 1; j <= b.length; j++) { q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (q[j] < mn) mn = q[j]; } if (mn > m) return false; p = q; } return p[b.length] <= m;
 }
+let cg;
 function find(q) {
   const m = q.match(/^\s*(\d{2}[.,]\d+)[\s,;]+(\d{2}[.,]\d+)\s*$/); if (m) { let a = +m[1].replace(',', '.'), b = +m[2].replace(',', '.'); if (a > b) [a, b] = [b, a]; return [{ n: `${a}, ${b}`, k: 'koordinata', p: [b, a], ci: -1 }]; }
   const f = fold(q); if (!f) return []; const me = S.fix?.p || S.map.getCenter().toArray(), W = f.split(' '), out = [];
   const add = (s, x) => out.push([s * 3 + x.w + Math.min(6, Math.log2(1 + dist(me, x.p) / 3000)), x]);
-  for (const x of INDEX) { const s = x.f === f ? 0 : x.f.startsWith(f) ? 1 : (' ' + x.f).includes(' ' + f) ? 2 : W.every(w => x.f.includes(w) || x.g.includes(w)) ? 4 : -1; if (s >= 0) add(s, x); }
+  cg ??= S.info.counties.map(c => fold(c.n + ' ' + region(c.r).nom));
+  const last = W.length > 1 ? W[W.length - 1] : '', head = last ? W.slice(0, -1).join(' ') : '';
+  for (const x of INDEX) { const s = last && x.f.startsWith(head) && cg[x.ci]?.includes(last) && x.f !== f ? (x.w < 1 ? 0 : 1.2) : x.f === f ? 0 : x.f.startsWith(f) ? 1 : (' ' + x.f).includes(' ' + f) ? 2 : W.every(w => x.f.includes(w) || x.g.includes(w)) ? 4 : W.length > 1 && W.every(w => x.f.includes(w) || x.g.includes(w) || cg[x.ci]?.includes(w)) ? 4.2 : -1; if (s >= 0) add(s, x); }
   if (out.length < 5) for (const x of INDEX) if (near(f, x.f)) add(x.w < 2.5 ? 2.5 : 4, x); else if (x.f.includes(' ') && near(f, x.f.split(' ')[0])) add(5, x);
   const seen = new Set(); return out.sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(x => { const k = x.f + x.ci + x.k; return !seen.has(k) && seen.add(k); }).slice(0, 50);
 }
@@ -386,7 +392,7 @@ function showResults() {
   if (!INDEX) { L = []; h = 'Qidiruv bazasi yuklanmoqda…'; }
   else if (chip && !q.trim()) { L = byKind(chip); h = S.route ? 'Yoʻlingiz ustida, oldinda' : 'Eng yaqinlari'; }
   else if (q.trim()) L = find(q); else { const r = store.get('recent', []); L = [...r.map(x => ({ n: x.n, k: '', c0: x.sub, p: x.p, x: x.x })), ...INDEX.filter(x => x.w === 0)]; h = r.length ? 'Oxirgi manzillar va shaharlar' : 'Shaharlar'; }
-  $('res').innerHTML = (h ? `<h3>${h}</h3>` : '') + (L.length ? L.map((x, i) => `<button data-i="${i}"><b>${esc(x.n)}</b><i>${x.d != null ? fmtDist(x.d) : me ? fmtDist(dist(me, x.p)) : ''}</i><span>${esc([x.k, x.x?.s, x.x?.a, x.c0 ?? inName(x)].filter(Boolean).join(', '))}</span></button>`).join('') : INDEX ? '<h3>Topilmadi. Koordinata ham yozish mumkin: 41.311, 69.279. Yoki xaritada joyni bosib turing.</h3>' : '');
+  $('res').innerHTML = (h ? `<h3>${h}</h3>` : '') + (L.length ? L.map((x, i) => `<button data-i="${i}"><b>${esc(x.n)}</b><i>${x.x?.of === 2 ? '' : x.d != null ? fmtDist(x.d) : me ? fmtDist(dist(me, x.p)) : ''}</i><span>${esc([x.k, x.x?.s, x.x?.a, x.c0 ?? inName(x)].filter(Boolean).join(', '))}</span></button>`).join('') : INDEX ? '<h3>Topilmadi. Koordinata ham yozish mumkin: 41.311, 69.279. Yoki xaritada joyni bosib turing.</h3>' : '');
   $('res').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = L[b.dataset.i]; $('q').blur(); $('search').hidden = true; const d = { n: x.n, sub: [x.k, x.c0 ?? inName(x)].filter(Boolean).join(', '), p: x.p, x: x.x }; if (S.route) return addStop(d); choose(d); };
 }
 async function addStop(d) {                     // yurish paytida oraliq nuqta qo'shish
@@ -399,15 +405,15 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--card-h', 
 const VO = { true: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h4l5 4v-13l-5 4zM16.500 9q2 3 0 6M19 6.500q4 5.500 0 11"/></svg>', false: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h4l5 4v-13l-5 4zM17 9.500l5 5M22 9.500l-5 5"/></svg>' };
 function layersSheet() {
   const sh = $('sheet'); sh.dataset.v = ''; const b = (g, v, t) => `<button data-g="${g}" data-v="${v}" class="${String(S[g]) === v ? 'sel' : ''}">${t}</button>`;
-  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>Xarita turi</h2><div class="acts">${b('sat', 'false', 'Sxema')}${b('sat', 'true', 'Sunʼiy yoʻldosh')}</div><div class="acts" style="grid-template-columns:1fr 1fr 1fr">${b('theme', 'auto', 'Avto')}${b('theme', 'day', 'Kunduzgi')}${b('theme', 'night', 'Tungi')}</div><div class="acts"><button data-r="1" class="${S.relief ? 'sel' : ''}">Hajmli relyef</button><button data-o="1">Oflayn xaritalar</button><button data-c="1">Radarlar</button></div><p id="attr">Xarita: © OpenStreetMap hissadorlari, Overture Maps (${PK.sana}). Suratlar: Copernicus Sentinel-2 (2026-yil sentabr–oktabr); internet borida Esri, Maxar. Relyef: Mapzen, AWS Terrain Tiles. Belgilar: Maki.</p>`;
-  sh.querySelector('[data-r]').onclick = () => { if (!navigator.onLine) return note('Relyef uchun internet kerak.', 'info', 3000); S.relief = !S.relief; applyStyle(); layersSheet(); }; sh.querySelector('[data-o]').onclick = packsSheet; sh.querySelector('[data-c]').onclick = radarSheet;
+  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>Xarita turi</h2><div class="acts">${b('sat', 'false', 'Sxema')}${b('sat', 'true', 'Sunʼiy yoʻldosh')}</div><div class="acts" style="grid-template-columns:1fr 1fr 1fr">${b('theme', 'auto', 'Avto')}${b('theme', 'day', 'Kunduzgi')}${b('theme', 'night', 'Tungi')}</div><div class="acts"><button data-r="1" class="${S.relief ? 'sel' : ''}">Hajmli relyef</button><button data-o="1">Oflayn xaritalar</button><button data-c="1">Radarlar</button><button data-n="1">Koʻcha nomlari</button></div><p id="attr">Xarita: © OpenStreetMap hissadorlari, Overture Maps (${PK.sana}). Suratlar: Copernicus Sentinel-2 (2026-yil sentabr–oktabr); internet borida Esri, Maxar. Relyef: Mapzen, AWS Terrain Tiles. Rasmiy koʻcha roʻyxati: hokimlik qarorlari, lex.uz. Belgilar: Maki.</p>`;
+  sh.querySelector('[data-r]').onclick = () => { if (!navigator.onLine) return note('Relyef uchun internet kerak.', 'info', 3000); S.relief = !S.relief; applyStyle(); layersSheet(); }; sh.querySelector('[data-o]').onclick = packsSheet; sh.querySelector('[data-c]').onclick = radarSheet; sh.querySelector('[data-n]').onclick = namesSheet;
   sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true;
   sh.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { S[x.dataset.g] = x.dataset.g === 'sat' ? x.dataset.v === 'true' : x.dataset.v; store.set(x.dataset.g, S[x.dataset.g]); applyStyle(); if (S.live) liveLoad(); layersSheet(); });
 }
 function wire() {
   $('find').onclick = () => { S.addVia = false; openSearch(); $('q').focus(); }; $('b-find').onclick = () => openSearch('Yoʻl ustida: joy nomi yoki turi');
   $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; chip = chip === b.dataset.c ? null : b.dataset.c; $('q').value = ''; $('q').blur(); showResults(); };
-  $('q').oninput = showResults; $('q-x').onclick = () => { S.addVia = false; $('q').blur(); $('search').hidden = true; };
+  let qT; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(showResults, 150); }; $('q-x').onclick = () => { S.addVia = false; $('q').blur(); $('search').hidden = true; };
   $('b-in').onclick = () => zoom(1); $('b-out').onclick = () => zoom(-1);
   $('b-me').onclick = () => { if (S.live) { S.live.free = false; return liveLoad(); } if (!V1.p) { startGps(); return note('GPS signali kutilmoqda…', 'info', 3000); } if (S.follow) S.headUp = !S.headUp; setFollow(true, true); };
   $('b-north').onclick = () => { S.headUp = false; S.follow ? setFollow(true, true) : S.map.easeTo({ bearing: 0, pitch: 0 }); };
@@ -442,5 +448,5 @@ $('go').onclick = async () => {
   try { const D = window.DeviceOrientationEvent; const p = D?.requestPermission ? D.requestPermission() : Promise.resolve('granted'); p.then(r => r === 'granted' && ['deviceorientation', 'deviceorientationabsolute'].forEach(n => addEventListener(n, onCompass))).catch(() => {}); } catch {}
   audioOn(); say('Oq yoʻl'); keepAwake(); $('go').textContent = 'Yuklanmoqda…';
   try { await ready; } catch { $('go').textContent = 'Qayta urinish'; $('go').onclick = () => location.reload(); return; }
-  S.started = true; S.lastFixAt = performance.now(); $('start').hidden = true; $('b-me').classList.add('on'); startGps(); refreshCams(); if (UPD) setTimeout(() => note('Xaritaning yangi nashri bor: Qatlamlar → Oflayn xaritalar.', 'info', 7000), 9000); setTimeout(() => buildIndex().catch(() => {}), 4000);
+  S.started = true; S.lastFixAt = performance.now(); $('start').hidden = true; $('b-me').classList.add('on'); startGps(); refreshCams(); if (UPD) setTimeout(() => UPD.L.reduce((a, f) => a + f.size, 0) < 9e7 ? updatePacks() : note('Xaritaning yangi nashri bor: Qatlamlar → Oflayn xaritalar.', 'info', 7000), 7000); setTimeout(() => buildIndex().catch(() => {}), 4000);
 };
