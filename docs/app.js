@@ -7,7 +7,7 @@ const empty = () => ({ type: 'FeatureCollection', features: [] });
 const S = {
   roads: null, info: null, map: null, fix: null, snap: null, lastFixAt: 0,
   follow: true, headUp: true, sat: store.get('sat', false), theme: store.get('theme', 'auto'), voice: store.get('voice', true),
-  route: null, dest: null, sim: null, compass: null, data: { route: empty(), acc: empty() }
+  route: null, dest: null, sim: null, compass: null, data: { route: empty(), acc: empty(), my: empty(), cams: empty() }
 };
 
 /* ---------- oflayn ma'lumot ---------- */
@@ -129,11 +129,12 @@ function onFix(f) {                          // f: {p:[lon,lat], acc, speed(m/s)
   let tgt = f.p, br = f.head ?? 0;
   if (S.route) { const r = navStep(f, mv); if (r) { tgt = r.q; br = r.br; } }
   else if (S.snap && f.speed > 1.5 && S.snap.d < Math.max(18, f.acc)) { tgt = S.snap.q; if (f.head == null || Math.abs(angDiff(f.head, S.snap.br)) < 50) br = S.snap.br; }
+  camCheck(f, mv); liveMove(f);
   if (!S.route && f.speed > 2) { const m = f.speed * .7, a = br * Math.PI / 180; tgt = [tgt[0] + Math.sin(a) * m / KX, tgt[1] + Math.cos(a) * m / KY]; }
   glide(tgt, br); showWhere(f);
 }
 function showWhere(f) {
-  const d = describe(f.p, S.snap?.e), kmh = Math.round(f.speed * 3.6);
+  S.here = f.p; const d = describe(f.p, S.snap?.e), kmh = Math.round(f.speed * 3.6);
   $('w-road').textContent = (d.ref ? d.ref + ' · ' : '') + d.road;
   $('w-sub').textContent = `${d.sub} · aniqlik ${Math.round(f.acc)} m` + (f.alt != null ? ` · ${Math.round(f.alt)} m balandlik` : '');
   $('speed').firstChild.textContent = kmh;
@@ -160,6 +161,7 @@ setInterval(() => {
   if (!S.started || S.sim || S.denied) return;
   const lost = performance.now() - S.lastFixAt > 8000 && (!S.fix || S.fix.speed > 2); marker?.getElement().classList.toggle('lost', lost);
   // tik turganda iPhone yangi nuqta yubormasligi mumkin, shuning uchun faqat harakat paytida ogohlantiramiz
+  if (lost) $('speed').firstChild.textContent = '–';
   if (lost) { if ($('warn').hidden) { note('GPS signali kutilmoqda…'); $('warn').dataset.gps = 1; } }
 }, 2000);
 setInterval(() => S.map && applyStyle(), 60000);
@@ -186,7 +188,7 @@ function frame(t) {
   V1.p = [V1.from[0] + (V1.to[0] - V1.from[0]) * k, V1.from[1] + (V1.to[1] - V1.from[1]) * k];
   V1.br = (V1.b0 + angDiff(V1.b1, V1.b0) * Math.min(1, k * 1.6) + 360) % 360;
   marker.setLngLat(V1.p).setRotation(V1.br);
-  if (S.follow && !S.easing) camera();
+  if (S.follow && !S.easing && !S.live) camera();
   raf = u < 1 ? requestAnimationFrame(frame) : 0;
 }
 function zoomFor() { const k = (S.fix?.speed || 0) * 3.6; let z = 17.2 - Math.min(110, k) * .023; if (S.route && S.route.next && S.route.toNext < 250) z = Math.max(z, 16.9); return z; }
@@ -263,7 +265,7 @@ function choose(d) {                         // d: {n, sub, p}
   const [x, y] = d.p, sh = $('sheet');
   sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>${esc(d.n)}</h2><p>${esc(d.sub || '')}</p>` +
     (R ? `<p class="big">${fmtTime(R.time)} · ${fmtDist(R.length)}</p>${S.fix ? '' : '<p>GPS hali yoʻq, hisob Termiz markazidan.</p>'}${R.gap > 60 ? `<p>Yoʻl manzildan ${fmtDist(R.gap)} narida tugaydi.</p>` : ''}` : '<p class="big">Bu joyga avtomobil yoʻli topilmadi</p>') +
-    `<div class="acts">${R ? `<button class="p" ${S.fix ? '' : 'disabled style="opacity:.5"'}>Yoʻlga chiqish</button><button class="s">Sinab koʻrish</button>` : ''}<button class="h">Joyni yuborish</button><a href="https://yandex.com/maps/?rtext=${S.fix ? from[1] + ',' + from[0] : ''}~${y},${x}&rtt=auto" target="_blank" rel="noopener">Tirbandlik (Yandex)</a></div>`;
+    `<div class="acts">${R ? `<button class="p" ${S.fix ? '' : 'disabled style="opacity:.5"'}>Yoʻlga chiqish</button><button class="s">Sinab koʻrish</button>` : ''}<button class="h">Joyni yuborish</button><a href="https://yandex.com/maps/?rtext=${S.fix ? from[1] + ',' + from[0] : ''}~${y},${x}&rtt=auto" target="_blank" rel="noopener">Yandex marshruti</a><a href="yandexnavi://build_route_on_map?lat_to=${y}&lon_to=${x}">Yandex Navigator</a></div>`;
   sh.hidden = false; $('where').hidden = true;
   sh.querySelector('.x').onclick = () => { sh.hidden = true; stopNav(); if (V1.p) setFollow(true, true); };
   if (R) { sh.querySelector('.p').onclick = () => { $('where').hidden = false; startNav(false); }; sh.querySelector('.s').onclick = () => { $('where').hidden = false; startNav(true); }; }
@@ -302,13 +304,13 @@ function layersSheet() {
   const sh = $('sheet'), b = (g, v, t) => `<button data-g="${g}" data-v="${v}" class="${String(S[g]) === v ? 'sel' : ''}">${t}</button>`;
   sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>Xarita turi</h2><div class="acts">${b('sat', 'false', 'Sxema')}${b('sat', 'true', 'Sunʼiy yoʻldosh')}</div><div class="acts" style="grid-template-columns:1fr 1fr 1fr">${b('theme', 'auto', 'Avto')}${b('theme', 'day', 'Kunduzgi')}${b('theme', 'night', 'Tungi')}</div><p id="attr">Yoʻllar: © OpenStreetMap hissadorlari, Overture Maps (2026-yil 16-dekabr). Suratlar: Copernicus Sentinel-2 (2026-yil sentabr–oktabr); internet borida Esri, Maxar.</p>`;
   sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true;
-  sh.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { S[x.dataset.g] = x.dataset.g === 'sat' ? x.dataset.v === 'true' : x.dataset.v; store.set(x.dataset.g, S[x.dataset.g]); applyStyle(); layersSheet(); });
+  sh.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { S[x.dataset.g] = x.dataset.g === 'sat' ? x.dataset.v === 'true' : x.dataset.v; store.set(x.dataset.g, S[x.dataset.g]); applyStyle(); if (S.live) liveLoad(); layersSheet(); });
 }
 function wire() {
   $('find').onclick = () => { $('search').hidden = false; showResults(); $('q').focus(); $('q').select(); };
   $('q').oninput = showResults; $('q-x').onclick = () => { $('q').blur(); $('search').hidden = true; };
   $('b-in').onclick = () => zoom(1); $('b-out').onclick = () => zoom(-1);
-  $('b-me').onclick = () => { if (!V1.p) { startGps(); return note('GPS signali kutilmoqda…', 'info', 3000); } if (S.follow) S.headUp = !S.headUp; setFollow(true, true); };
+  $('b-me').onclick = () => { if (S.live) { S.live.free = false; return liveLoad(); } if (!V1.p) { startGps(); return note('GPS signali kutilmoqda…', 'info', 3000); } if (S.follow) S.headUp = !S.headUp; setFollow(true, true); };
   $('b-north').onclick = () => { S.headUp = false; S.follow ? setFollow(true, true) : S.map.easeTo({ bearing: 0, pitch: 0 }); };
   $('b-layer').onclick = layersSheet; $('n-stop').onclick = () => { stopNav(); if (V1.p) setFollow(true, true); };
   $('b-voice').innerHTML = VO[S.voice]; $('b-voice').onclick = () => { S.voice = !S.voice; store.set('voice', S.voice); $('b-voice').innerHTML = VO[S.voice]; S.voice ? say('Ovoz yoqildi') : speechSynthesis?.cancel(); };
@@ -320,9 +322,10 @@ function wire() {
   for (const x of ['touchend', 'touchmove', 'touchcancel', 'movestart']) m.on(x, clr);
   m.on('contextmenu', e => { if (!S.route && !matchMedia('(pointer:coarse)').matches) pickPoint([e.lngLat.lng, e.lngLat.lat]); });
   m.on('click', 'poi', e => { if (S.route) return; const f = e.features[0]; choose({ n: f.properties.n, sub: POIK[f.properties.c] || '', p: f.geometry.coordinates }); });
+  wireExtras();
   addEventListener('resize', () => { if (S.follow && V1.p) camera(); }); addEventListener('online', () => applyStyle()); addEventListener('offline', () => applyStyle());
 }
-function zoom(d) { if (S.follow && V1.p) { S.userZoom = Math.max(6, Math.min(19, (S.userZoom ?? V1.z) + d)); V1.z = S.userZoom; camera(); } else S.map.zoomTo(S.map.getZoom() + d); }
+function zoom(d) { if (S.live) { S.live.z = Math.max(8, Math.min(19, S.live.z + d)); return liveLoad(); } if (S.follow && V1.p) { S.userZoom = Math.max(6, Math.min(19, (S.userZoom ?? V1.z) + d)); V1.z = S.userZoom; camera(); } else S.map.zoomTo(S.map.getZoom() + d); }
 
 /* ---------- ishga tushirish ---------- */
 const ready = (async () => {
@@ -331,7 +334,7 @@ const ready = (async () => {
   try { V = (await (await fetch('version.json', { cache: 'no-cache' })).json()).v; } catch {}
   // yangi versiya bor, lekin internet uzilgan bo'lsa ham eski kesh ishlasin
   const dec = new TextDecoder(), [rb, ib] = await Promise.all([getFile('roads.bin'), getFile('info.json')]);
-  S.info = JSON.parse(dec.decode(ib)); S.roads = new Roads(rb, S.info.names, S.info.refs); buildIndex();
+  S.info = JSON.parse(dec.decode(ib)); S.roads = new Roads(rb, S.info.names, S.info.refs); loadMyNames(); buildIndex(); for (const x of store.get('names', [])) buildIndexAdd(x.n, x.p); drawCams();
   const pr = new pmtiles.Protocol(); pr.add(new pmtiles.PMTiles(files.map)); pr.add(new pmtiles.PMTiles(files.sat)); maplibregl.addProtocol('pmtiles', pr.tile);
   const c = await openData(); for (const k in files) { const h = c && await c.match(url(files[k].file)); if (h) files[k].buf = await h.arrayBuffer(); }
   S.map = new maplibregl.Map({ container: 'map', style: applyStyle(true), center: [67.45, 37.95], zoom: 8, maxBounds: [[65.4, 36.4], [69.5, 39.8]], minZoom: 6, maxZoom: 19.5, maxPitch: 60, attributionControl: false, fadeDuration: 150 });
@@ -341,7 +344,7 @@ ready.catch(e => { console.error(e); $('s-note').textContent = 'Xarita yuklanmad
 $('go').onclick = async () => {
   // ruxsatlar aynan bosish paytida so'ralishi shart (iOS qoidasi)
   try { const D = window.DeviceOrientationEvent; const p = D?.requestPermission ? D.requestPermission() : Promise.resolve('granted'); p.then(r => r === 'granted' && ['deviceorientation', 'deviceorientationabsolute'].forEach(n => addEventListener(n, onCompass))).catch(() => {}); } catch {}
-  say('Oq yoʻl'); keepAwake(); $('go').textContent = 'Yuklanmoqda…';
+  audioOn(); say('Oq yoʻl'); keepAwake(); $('go').textContent = 'Yuklanmoqda…';
   try { await ready; } catch { $('go').textContent = 'Qayta urinish'; $('go').onclick = () => location.reload(); return; }
-  S.started = true; S.lastFixAt = performance.now(); $('start').hidden = true; $('b-me').classList.add('on'); startGps(); downloadAll();
+  S.started = true; S.lastFixAt = performance.now(); $('start').hidden = true; $('b-me').classList.add('on'); startGps(); downloadAll(); refreshCams();
 };

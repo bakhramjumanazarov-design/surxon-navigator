@@ -1,6 +1,6 @@
 // Ilova qobig'i: avval tarmoq, bo'lmasa kesh. Xarita fayllari (pmtiles) app.js tomonidan saqlanadi.
-const C = 'qobiq-1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'nav.js', 'mapstyle.js', 'version.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/pmtiles.js'];
+const C = 'qobiq-2';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'nav.js', 'mapstyle.js', 'version.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/pmtiles.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

@@ -11,7 +11,7 @@ function mapStyle({ night, sat, online, data }) {
   const v = (id, type, sl, filter, paint, layout = {}, x = {}) => L.push({ id, type, source: 'm', 'source-layer': sl, ...(filter ? { filter } : {}), paint, layout, ...x });
   if (sat) {
     L.push({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 100 } });
-    if (online) L.push({ id: 'hd', type: 'raster', source: 'hd', minzoom: 12, paint: { 'raster-fade-duration': 150 } });
+    if (online) L.push({ id: 'hd', type: 'raster', source: 'hd', minzoom: 9, paint: { 'raster-fade-duration': 150 } });
   } else {
     v('land', 'fill', 'land', null, { 'fill-color': ['match', ['get', 'c'], 'forest', P.forest, 'glacier', night ? '#33404a' : '#eef6fa', 'wetland', P.orch, 'grass', P.orch, 'shrub', P.orch, P.bg] });
     v('landuse', 'fill', 'landuse', null, { 'fill-color': ['match', ['get', 'c'], 'farm', P.farm, 'orchard', P.orch, 'residential', P.res, 'park', P.park, 'recreation', P.park, 'managed', P.park, 'education', P.edu, 'medical', P.med, ['developed', 'construction'], P.ind, 'cemetery', P.orch, 'rgba(0,0,0,0)'] });
@@ -29,7 +29,7 @@ function mapStyle({ night, sat, online, data }) {
   const wide = (x, k) => x.map((a, i) => i > 3 && i % 2 === 0 ? a + k : a);
   if (!sat) for (const [id, c, wd] of G) if (id !== 'track') v('c-' + id, 'line', 'roads', cls(...c), { 'line-color': id === 'maj' || id === 'pri' ? P.mc : P.cas, 'line-width': wide(wd, 1.6) }, line, { minzoom: id === 'mini' ? 13 : 5 });
   v('foot', 'line', 'roads', cls('footway', 'path', 'steps', 'bridleway'), { 'line-color': P.rail, 'line-width': 1.2, 'line-dasharray': [2, 2], 'line-opacity': so }, {}, { minzoom: 15 });
-  for (const [id, c, wd, col] of G) v('r-' + id, 'line', 'roads', cls(...c), { 'line-color': sat && (id === 'mini' || id === 'mid') ? '#fff' : col, 'line-width': wd, 'line-opacity': sat ? (id === 'mini' ? .35 : id === 'mid' ? .5 : .75) : 1, ...(id === 'track' ? { 'line-dasharray': [2, 1.5] } : {}) }, id === 'track' ? {} : line);
+  for (const [id, c, wd, col] of G) v('r-' + id, 'line', 'roads', cls(...c), { 'line-color': sat && (id === 'mini' || id === 'mid') ? '#fff' : col, 'line-width': wd, 'line-opacity': sat ? ['interpolate', ['linear'], ['zoom'], 14, id === 'mini' ? .35 : id === 'mid' ? .5 : .75, 16.5, .16] : 1, ...(id === 'track' ? { 'line-dasharray': [2, 1.5] } : {}) }, id === 'track' ? {} : line);
   v('rail', 'line', 'roads', cls('rail'), { 'line-color': P.rail, 'line-width': w(8, .8, 16, 3) });
   v('rail2', 'line', 'roads', cls('rail'), { 'line-color': night ? '#1b2026' : '#fff', 'line-width': w(12, .8, 16, 1.8), 'line-dasharray': [5, 5] }, {}, { minzoom: 12 });
   v('brd', 'line', 'border', ['==', ['get', 'k'], 'county'], { 'line-color': P.brd, 'line-width': 1.2, 'line-dasharray': [4, 3], 'line-opacity': .6 });
@@ -47,6 +47,9 @@ function mapStyle({ night, sat, online, data }) {
   v('n-poi', 'symbol', 'poi', null, pt(sat ? '#fff' : P.poi), T(['get', 'n'], 12, { 'text-anchor': 'top', 'text-offset': [0, .6] }), { minzoom: 14 });
   v('n-road', 'symbol', 'roads', ['all', ['has', 'n'], ['!=', ['get', 'c'], 'rail']], pt(), T(['get', 'n'], w(12, 11.5, 16, 14, 19, 20), { 'symbol-placement': 'line', 'symbol-spacing': 350, 'text-max-angle': 35 }), { minzoom: 12 });
   v('n-ref', 'symbol', 'roads', ['has', 'r'], { 'text-color': '#fff', 'text-halo-color': '#1d7a46', 'text-halo-width': 4 }, T(['get', 'r'], 12, { 'text-font': B, 'symbol-placement': 'line', 'symbol-spacing': 450, 'text-rotation-alignment': 'viewport', 'text-pitch-alignment': 'viewport' }), { minzoom: 7 });
+  L.push({ id: 'n-my', type: 'symbol', source: 'my', layout: T(['get', 'n'], 14, { 'text-font': B, 'symbol-placement': 'line', 'symbol-spacing': 250 }), paint: pt(sat ? '#ffe9a8' : '#1f6f54') });
+  L.push({ id: 'cams', type: 'circle', source: 'cams', minzoom: 9, paint: { 'circle-radius': w(9, 4, 15, 12), 'circle-color': ['match', ['get', 'k'], 'xavf', '#e07b1f', 'post', '#2a5d9c', '#d8342b'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+  L.push({ id: 'n-cams', type: 'symbol', source: 'cams', minzoom: 12, layout: T(['get', 't'], 11, { 'text-font': B, 'text-allow-overlap': true }), paint: { 'text-color': '#fff' } });
   const kind = (...k) => ['in', ['get', 'k'], ['literal', k]];
   v('n-ham', 'symbol', 'divs', kind('hamlet', 'neighborhood'), pt(), T(['get', 'n'], 13), { minzoom: 12 });
   v('n-vil', 'symbol', 'divs', kind('village'), pt(), T(['get', 'n'], w(10, 12, 15, 17)), { minzoom: 10 });
@@ -58,8 +61,8 @@ function mapStyle({ night, sat, online, data }) {
     sources: {
       m: { type: 'vector', url: 'pmtiles://map', attribution: '© OpenStreetMap, Overture Maps' },
       ...(sat ? { sat: { type: 'raster', url: 'pmtiles://sat', tileSize: 256, attribution: 'Copernicus Sentinel-2, 2026-yil oktabr' } } : {}),
-      ...(sat && online ? { hd: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics' } } : {}),
-      acc: gj(data.acc), route: gj(data.route)
+      ...(sat && online ? { hd: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false'], tileSize: devicePixelRatio > 1.5 ? 128 : 256, maxzoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics' } } : {}),
+      my: gj(data.my), cams: gj(data.cams), acc: gj(data.acc), route: gj(data.route)
     }
   };
 }
