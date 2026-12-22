@@ -24,7 +24,7 @@ class Pack {                                   // bitta fayl; k = nom@versiya
       for (let i = Math.floor(o / CH); i * CH < end; i++) { const c = new Uint8Array(await this.chunk(i)), a = Math.max(o, i * CH), b = Math.min(end, i * CH + c.length); out.set(c.subarray(a - i * CH, b - i * CH), a - o); }
       return { data: out.buffer };
     } catch (e) { console.warn(this.name, e); this.ok = false; }
-    const r = await fetch(this.url, { headers: { Range: `bytes=${o}-${Math.min(o + n, this.size) - 1}` }, signal }); if (!r.ok) throw new Error(this.name + ' ' + r.status);
+    const r = await fetch(this.url, { headers: { Range: `bytes=${o}-${Math.min(o + n, this.size) - 1}` }, signal, cache: 'no-store' }); if (!r.ok) throw new Error(this.name + ' ' + r.status);
     const d = await r.arrayBuffer(); return { data: r.status === 206 ? d : d.slice(o, o + n) };
   }
   /** Yuklab saqlaydi; uzilsa, keyingi safar qolgan joyidan davom etadi */
@@ -34,13 +34,17 @@ class Pack {                                   // bitta fayl; k = nom@versiya
     if (i * CH < this.size) {
       const ab = new AbortController(), stop = () => ab.abort(new DOMException('bekor', 'AbortError')); ctl?.signal.addEventListener('abort', stop); let st0; const alive = () => { clearTimeout(st0); st0 = setTimeout(() => ab.abort(new Error('aloqa osilib qoldi')), 20000); }; alive();
       try {
-      const r = await fetch(this.url, { headers: i ? { Range: `bytes=${i * CH}-` } : {}, signal: ab.signal }); if (!r.ok) throw new Error(this.name + ' ' + r.status); if (i && r.status !== 206) i = 0;
+      const r = await fetch(this.url, { headers: i ? { Range: `bytes=${i * CH}-` } : {}, signal: ab.signal, cache: 'no-store' }); if (!r.ok) throw new Error(this.name + ' ' + r.status); if (i && r.status !== 206) i = 0;
       const rd = r.body.getReader(); let buf = new Uint8Array(CH), n = 0, all = i * CH;
       const flush = async len => { await DB.put('b', `${this.k}/${pad5(i)}`, buf.slice(0, len).buffer); i++; if (i % 4 === 0) await DB.put('f', this.k, { n: i }); };
       for (;;) { const { done, value } = await rd.read(); if (done) break; alive(); let p = 0; while (p < value.length) { const m = Math.min(CH - n, value.length - p); buf.set(value.subarray(p, p + m), n); n += m; p += m; if (n === CH) { await flush(CH); n = 0; } } all += value.length; prog?.(all); }
-      if (n) await flush(n); if (all !== this.size) { if (all > this.size) await DB.delFile(this.k); throw new Error(this.name + ': hajm mos emas'); }
+      if (all !== this.size) { if (all > this.size) await DB.delFile(this.k); throw new Error(`${this.name}: hajm mos emas (${all}/${this.size})`); }
+      if (n) await flush(n);
       } finally { clearTimeout(st0); }
     }
+    // nazorat summasi: buzilgan fayl telefonda qolmasin
+    if (globalThis.crypto?.subtle) { this.ok = true; let h; try { h = await crypto.subtle.digest('SHA-1', (await this.getBytes(0, this.size)).data); } finally { this.ok = false; this.mem.clear(); }
+      if ([...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 10) !== this.k.split('@')[1]) { await DB.delFile(this.k); throw new Error(this.name + ': fayl buzilgan'); } }
     await DB.put('f', this.k, { n: i, done: true }); this.ok = true;
   }
   async whole() { if (this.ok) return (await this.getBytes(0, this.size)).data; const r = await fetch(this.url, { signal: AbortSignal.timeout(40000) }); if (!r.ok) throw new Error(this.name + ' ' + r.status); const b = await r.arrayBuffer(); if (b.byteLength !== this.size) throw new Error(this.name + ': boshqa nashr'); return b; }
