@@ -185,6 +185,9 @@ if os.path.exists('lex/koord.json'):   # rasmiy, koordinatali nomlar (2025-2026-
     from qoy import official
     OF=official(E,names,CLS,len(nodes))
     for e,(n,w) in OF.items():x=E[e];E[e]=x[:2]+(nidx(n),)+x[3:6]+((x[6]&~32)|(0 if w else 32),)+x[7:]
+    import glob;from qoy import kadastr
+    KF=kadastr(E,names,CLS,sorted(glob.glob('kadastr/*.json')));OF={**OF,**KF}
+    for e,(n,w) in KF.items():x=E[e];E[e]=x[:2]+(nidx(n),)+x[3:6]+((x[6]&~32)|(0 if w else 32),)+x[7:]
     # xarita plitkalari uchun: qaysi segmentning qaysi bo'lagi qanday nomlandi
     SP=C.defaultdict(list)
     for e in OF:SP[ES[e]]

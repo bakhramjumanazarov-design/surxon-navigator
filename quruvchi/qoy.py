@@ -152,6 +152,21 @@ def official(E,names,CLS,nn,log=print,stat=False):
         global RSS,TSS;RSS=RS;TSS=TS
         A_=json.load(open('lex/list.json'));[log(i,TOT[i],'uzoq',FAR[i],CT[C.Counter(r[1] for r in REC if r[0]==i).most_common(1)[0][0]][0],'|',A_[i][0][:60]) for i in TOT]
     return {e:(n,w) for e,(q,n,w) in W.items()}
+def kadastr(E,names,CLS,files,log=print):
+    """telefonda kadastr portalidan olingan nomlar (kocha-nomlari.json): bo'lak o'rtasi -> eng yaqin qirra. Mavjud ishonchli nomga tegmaydi"""
+    L={}
+    for f in files:
+        for r in json.load(open(f)).get('kadastr',[]):
+            n,x,y=r[:3];w=r[3] if len(r)>3 else 0
+            if isinstance(n,str) and 3<len(n)<60 and re.search('[A-Za-z]{2}',n) and 55<x<74 and 37<y<46:L[(round(x,5),round(y,5))]=(n.strip(),w)
+    if not L:return {}
+    ix=np.array([i for i,e in enumerate(E) if CLS[e[4]] not in('service','track','motorway') and len(e[7])>1]);G=np.array([shapely.linestrings(E[i][7]*1e-6*K) for i in ix],dtype=object);t=shapely.STRtree(G)
+    P=list(L);q,d=t.query_nearest(shapely.points(np.array(P)*K),max_distance=6,return_distance=True,all_matches=False);O={};b=0
+    for a,g in zip(*q):
+        e=int(ix[g]);n,w=L[P[a]]
+        if E[e][2] and not E[e][6]&32:b+=1;continue
+        if e not in O or w>O[e][1]:O[e]=(n,w)
+    log('kadastr yozuvi',len(L),'joylandi',len(O),'nomi bor edi',b);return O
 if __name__=='__main__':
     import pickle,time
     t=time.time();lg=lambda *a:print(round(time.time()-t),*a,flush=True)
