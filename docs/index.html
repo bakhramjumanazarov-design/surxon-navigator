@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Surxon Navigator</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Surxon Navi">
+<meta name="theme-color" content="#1f6f54">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <button id="find" class="card"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg><span>Qayerga boramiz?</span></button>
+  <div id="turn" class="card" hidden><div id="t-ic"></div><div><b id="t-d"></b><span id="t-n"></span></div></div>
+  <div id="then" hidden></div>
+  <div id="warn" hidden></div>
+</div>
+
+<div id="tools">
+  <button id="b-north" class="rb" aria-label="Kompas"><svg viewBox="0 0 24 24"><path d="M12 3 8 12h8z" class="red"/><path d="M12 21 8 12h8z" class="gry"/></svg></button>
+  <button id="b-layer" class="rb" aria-label="Xarita turi"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+  <button id="b-voice" class="rb" aria-label="Ovoz"></button>
+  <button id="b-in" class="rb" aria-label="Yaqinlashtirish"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="b-out" class="rb" aria-label="Uzoqlashtirish"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="b-me" class="rb" aria-label="Mening joyim"><svg viewBox="0 0 24 24"><path d="M12 3 5 20l7-4 7 4z"/></svg></button>
+</div>
+
+<div id="bottom">
+  <div id="speedrow"><div id="speed"><b>0</b><span>km/soat</span></div><div id="limit" hidden></div></div>
+  <div id="where" class="card">
+    <div id="w-road">Joylashuv aniqlanmoqda…</div>
+    <div id="w-sub"></div>
+    <div id="nav" hidden><div><b id="n-eta"></b><span>yetish</span></div><div><b id="n-time"></b><span>qoldi</span></div><div><b id="n-km"></b><span>masofa</span></div><button id="n-stop">Tugatish</button></div>
+  </div>
+</div>
+
+<div id="sheet" class="card" hidden></div>
+<div id="search" hidden>
+  <div class="bar"><input id="q" type="text" placeholder="Shahar, qishloq, koʻcha yoki joy" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="q-x">Yopish</button></div>
+  <div id="res"></div>
+</div>
+
+<div id="start">
+  <div class="in">
+    <img src="icon-180.png" alt="" width="92" height="92">
+    <h1>Surxon Navigator</h1>
+    <p>Surxondaryo yoʻllari GPS bilan. Internet yoʻq joyda ham ishlaydi.</p>
+    <button id="go">Boshlash</button>
+    <p id="s-note">Safari soʻraganda joylashuvga ruxsat bering. Xarita telefonga yuklab olinadi.</p>
+    <p id="s-add" hidden>Toʻliq ekran uchun: Safari’da <b>Ulashish</b>, soʻng <b>Bosh ekranga qoʻshish</b>.</p>
+  </div>
+</div>
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/pmtiles.js"></script>
+<script src="nav.js"></script>
+<script src="mapstyle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
