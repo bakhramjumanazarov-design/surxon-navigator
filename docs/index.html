@@ -2,12 +2,12 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<title>Surxon Navigator</title>
+<title>Oʻzbekiston Navigator</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Surxon Navi">
+<meta name="apple-mobile-web-app-title" content="Oʻz Navigator">
 <meta name="theme-color" content="#1f6f54">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -44,28 +44,31 @@
   <div id="where" class="card">
     <button id="w-road">Joylashuv aniqlanmoqda…</button>
     <div id="w-sub"></div>
-    <div id="nav" hidden><div><b id="n-eta"></b><span>yetish</span></div><div><b id="n-time"></b><span>qoldi</span></div><div><b id="n-km"></b><span>masofa</span></div><button id="n-stop">Tugatish</button></div>
+    <div id="nav" hidden><div><b id="n-eta"></b><span>yetish</span></div><div><b id="n-time"></b><span id="n-tl">qoldi</span></div><div><b id="n-km"></b><span>masofa</span></div><div class="nb"><button id="b-find" aria-label="Yoʻl ustidan qidirish"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button><button id="n-stop">Tugatish</button></div></div>
   </div>
 </div>
 
 <div id="sheet" class="card" hidden></div>
 <div id="search" hidden>
   <div class="bar"><input id="q" type="text" placeholder="Shahar, qishloq, koʻcha yoki joy" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="q-x">Yopish</button></div>
+  <div id="chips"></div>
   <div id="res"></div>
 </div>
 
 <div id="start">
   <div class="in">
     <img src="icon-180.png" alt="" width="92" height="92">
-    <h1>Surxon Navigator</h1>
-    <p>Surxondaryo yoʻllari GPS bilan. Internet yoʻq joyda ham ishlaydi.</p>
+    <h1>Oʻzbekiston Navigator</h1>
+    <p>Butun mamlakat yoʻllari GPS bilan. Internet yoʻq joyda ham ishlaydi.</p>
     <button id="go">Boshlash</button>
-    <p id="s-note">Safari soʻraganda joylashuvga ruxsat bering. Xarita telefonga yuklab olinadi.</p>
+    <p id="s-note">Safari soʻraganda joylashuvga ruxsat bering. Viloyatingiz xaritasi telefonga yuklab olinadi.</p>
     <p id="s-add" hidden>Toʻliq ekran uchun: Safari’da <b>Ulashish</b>, soʻng <b>Bosh ekranga qoʻshish</b>.</p>
   </div>
 </div>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/pmtiles.js"></script>
+<script src="store.js"></script>
+<script src="icons.js"></script>
 <script src="nav.js"></script>
 <script src="mapstyle.js"></script>
 <script src="app.js"></script>

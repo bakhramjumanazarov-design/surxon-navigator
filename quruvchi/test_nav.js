@@ -1,7 +1,9 @@
-const fs=require('fs'),{Roads,dist}=require('./web/nav.js');
-const b=fs.readFileSync('web/data/roads.bin'),I=JSON.parse(fs.readFileSync('web/data/info.json'));
-let t=Date.now();const R=new Roads(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),I.names,I.refs);console.log('yuklash',Date.now()-t,'ms');
-const P=Object.fromEntries(I.places.filter(p=>['city','town'].includes(p[1])).map(p=>[p[0],[p[2],p[3]]]));
-for(const [a,z] of [['Termiz','Denov'],['Termiz','Boysun'],['Denov','Sariosiyo'],['Sherobod','Uzun'],['Termiz','Jarqoʻrgʻon']]){t=Date.now();const r=R.route(P[a],P[z]);console.log(a,z,r&&[(r.length/1000).toFixed(1)+'km',(r.time/60|0)+'min',r.steps.length+' qadam',Date.now()-t+'ms','havo '+(dist(P[a],P[z])/1000|0)]);if(a=='Termiz'&&z[0]=='D')console.log(r.steps.map(s=>(s.at/1000).toFixed(2)+' '+s.type+(s.exit||'')+' '+s.name).join('\n'))}
-let ok=0,bad=[];const T=P.Termiz,L=I.places;for(const p of L){const r=R.route(T,[p[2],p[3]]);r?ok++:bad.push(p[0]);if(r&&Math.abs(r.cum.at(-1)-r.length)>1)console.log('len!');if(r&&r.length<dist(r.pts[0],r.end)*.99)console.log('qisqa',p[0])}
-console.log('Termizdan yetib boriladi',ok,'/',L.length,bad.slice(0,20));
+const fs=require('fs'),z=require('zlib'),{Roads,dist,joinRoutes}=require('./app/nav.js');const g=f=>{const b=z.gunzipSync(fs.readFileSync('uz/out/d/'+f));return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};
+const I=JSON.parse(Buffer.from(g('baza.info.bin')));const P={};for(const p of I.places)if(['cap','city'].includes(p[1]))P[p[0]]=[p[2],p[3]];
+let t=Date.now();const parts=k=>k.map(x=>({key:x,buf:g(x+'.yol.bin')}));
+const pp=parts(['baza','UZ-SU','UZ-QR','UZ-TK','UZ-TO']);t=Date.now();const R=new Roads(pp,I.names,I.refs,I.ban,I.nn);console.log('qurish',Date.now()-t,'ms',R.ne,'qirra','xotira',process.memoryUsage().arrayBuffers/1e6|0,'MB');
+const fm=r=>r&&[(r.length/1000).toFixed(0)+'km',(r.time/3600).toFixed(1)+'soat',r.steps.length+' qadam'];
+for(const [a,b] of [['Termiz','Toshkent'],['Termiz','Nukus'],['Toshkent','Samarqand'],['Toshkent','Andijon'],['Toshkent','Chirchiq'],['Buxoro','Urganch'],['Termiz','Denov']]){t=Date.now();const r=R.route(P[a],P[b]);const t1=Date.now()-t;let alt='';if(r){t=Date.now();const pen=new Set(r.parts.map(p=>p.e)),x=R.route(P[a],P[b],{pen});alt=fm(x)+' '+(Date.now()-t)+'ms'}console.log(a,b,fm(r),t1+'ms','havo',dist(P[a],P[b])/1000|0,'| muqobil',alt)}
+t=Date.now();for(let i=0;i<2000;i++)R.snap([69.24+i*1e-5,41.3],{head:90,speed:10});console.log('snap',(Date.now()-t)/2000,'ms');
+const all=fs.readdirSync('uz/out/d').filter(f=>f.endsWith('yol.bin')).map(f=>f.split('.')[0]).sort((a,b)=>a=='baza'?-1:1);t=Date.now();const A=new Roads(parts(all),I.names,I.refs,I.ban,I.nn);console.log('hammasi',Date.now()-t,'ms',A.ne);
+let ok=0,bad={},n=0;for(let i=0;i<I.places.length;i+=97){const p=I.places[i];const c=I.counties[p[4]]?.r;const cap={'UZ-SU':'Termiz','UZ-QA':'Qarshi','UZ-BU':'Buxoro','UZ-SA':'Samarqand','UZ-QR':'Nukus','UZ-FA':'Fargʻona','UZ-AN':'Andijon','UZ-NG':'Namangan','UZ-XO':'Urganch','UZ-JI':'Jizzax','UZ-SI':'Guliston','UZ-NW':'Navoiy'}[c]||'Toshkent';n++;const r=A.route(P[cap],[p[2],p[3]]);r?ok++:bad[p[0]+' '+c]=1}console.log('yetib boriladi',ok,'/',n,Object.keys(bad).slice(0,12));
