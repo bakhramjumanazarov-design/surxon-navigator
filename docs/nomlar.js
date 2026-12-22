@@ -30,6 +30,10 @@ function offSuggest(p) {                        // nom qo'yish oynasidagi taklif
 }
 
 /* ---------- kadastr geoportali (ArcGIS REST) ---------- */
+let KAD = store.get('kad', []), kadDone = new Set(), kadMsg = '', kadStop = false;
+const saveKad = () => DB.put('f', 'kad', { L: KAD, d: [...kadDone] }).then(() => localStorage.removeItem('sx-kad')).catch(e => console.warn('kadastr saqlanmadi', e));
+const kkey = (x, y) => x.toFixed(4) + y.toFixed(4);
+async function loadKad() { const r = await DB.get('f', 'kad').catch(() => null); if (r?.L) { const h = new Set(r.L.map(k => kkey(k[1], k[2]))); KAD = [...r.L, ...KAD.filter(k => !h.has(kkey(k[1], k[2])))]; kadDone = new Set(r.d || []); } if (!KAD.length) return; if (localStorage.getItem('sx-kad')) saveKad(); if (S.roads) loadMyNames(); }
 const KB = localStorage.getItem('sx-kb') || 'https://db.ngis.uz/db/rest/services';
 const KST = /k[oоu][ʻʼ'`‘’´]?\s?ch(?:a|asi)(?![a-zа-я])|к[ўу]ча(?:си)?(?![а-я])|к[- ]си(?![а-я])|улица|(?:^|\s)ул\.|ulitsa|(?:^|\s)ul\.|street|проезд|proyezd|тупик|tupik|k[oó]she(?:si)?/i;
 const CL = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: 'ʼ', ь: '', ы: 'i', э: 'e', ю: 'yu', я: 'ya', ў: 'oʻ', қ: 'q', ғ: 'gʻ', ҳ: 'h' };
@@ -71,13 +75,16 @@ async function kadDiscover(p, step, rep) {       // qaysi qatlamda ko'cha nomi b
   }
   if (L.length) store.set('kad-l', { t: Date.now(), L }); return L;
 }
-async function kadFetch(l, p, m, step) {         // bitta qatlamdan hududdagi hamma yozuv, sahifalab
-  const O = [], q = { ...env(p, m), outFields: l.k, returnGeometry: true, outSR: 4326, geometryPrecision: 6 }; let off = 0;
+async function kadFetch(l, p, m, step, deep = 0) { // bitta qatlamdan hududdagi hamma yozuv: sahifalab, bo'lmasa hududni to'rtga bo'lib
+  const O = [], q = { ...env(p, m), outFields: l.k, returnGeometry: true, outSR: 4326, geometryPrecision: 6 }; let off = 0, first = '';
   for (let i = 0; i < 40; i++) {
     const j = await kj(l.u + '/query', { ...q, ...(off ? { resultOffset: off } : {}), resultRecordCount: 1000 }), A = j.features || []; if (!A.length) break;
+    const f0 = JSON.stringify(A[0]); if (i && f0 === first) { // server sahifalashni bilmaydi
+      if (deep > 4) break; const h = m / 2, dx = h / kx(p[1]), dy = h / KY, seen = new Set(), U = []; for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (const r of await kadFetch(l, [p[0] + sx * dx, p[1] + sy * dy], h, step, deep + 1)) { const k = r.n + JSON.stringify(r.p || r.path[0][0]); if (!seen.has(k)) { seen.add(k); U.push(r); } } return U; }
+    first ||= f0;
     for (const f of A) { const v = f.attributes[l.k], n = l.bare && typeof v === 'string' && !KST.test(v) ? streetOf(v + ' koʻchasi') : streetOf(v), g = f.geometry; if (!n || !g) continue;
       if (g.paths) O.push({ n, path: g.paths }); else { const r = g.rings?.[0] || (g.x != null ? [[g.x, g.y]] : null); if (!r) continue; let x = 0, y = 0; for (const c of r) { x += c[0]; y += c[1]; } O.push({ n, p: [x / r.length, y / r.length] }); } }
-    off += A.length; step(`${l.n}: ${off} ta yozuv`); if (!j.exceededTransferLimit && A.length < 1000) break; if (i && O.at(-1)?.off === off) break; await sleep(250);
+    off += A.length; step(`${l.n}: ${off} ta yozuv`); if (!j.exceededTransferLimit && A.length < 1000) break; await sleep(250);
   }
   return O;
 }
@@ -86,15 +93,16 @@ function kadAssign(rec) {                       // uchastkalar -> eng yaqin ko'c
   for (const r of rec) if (r.p) add(r.p, r.n, 60); else for (const path of r.path) for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], k = Math.max(1, Math.ceil(dist(a, b) / 20)); for (let j = 0; j < k; j++) add([a[0] + (b[0] - a[0]) * (j + .5) / k, a[1] + (b[1] - a[1]) * (j + .5) / k], r.n, 15); }
   let ok = 0, all = 0; const N = [];
   for (const [e, v] of V) { const b = [...v.m.values()].sort((x, y) => y.c - x.c)[0]; const sh = b.c / v.t; if (!(b.c >= 4 && sh >= .75 || b.c === 3 && sh === 1)) continue; const w = b.c >= 7 && sh >= .85 ? 1 : 0; const cur = R.name[e] && !(R.fl[e] & 32) ? R.names[R.name[e] - 1] : '';
-    if (cur) { all++; if (sameSt(cur, b.n)) ok++; } else { const g = R.geom(e * 2), m = g[g.length >> 1]; N.push({ e, w, n: b.n, p: g.length > 2 ? m : [(g[0][0] + g[1][0]) / 2, (g[0][1] + g[1][1]) / 2] }); } }
+    if (cur) { if (!(R.fl[e] & 64)) { all++; if (sameSt(cur, b.n)) ok++; } } else { const g = R.geom(e * 2), m = g[g.length >> 1]; N.push({ e, w, n: b.n, p: g.length > 2 ? m : [(g[0][0] + g[1][0]) / 2, (g[0][1] + g[1][1]) / 2] }); } }
   return { N, ok, all };
 }
-function applyKad() {                           // saqlangan rasmiy nomlarni yo'l tarmog'iga qayta qo'yish
-  const R = S.roads, L = store.get('kad', []); if (!L.length) return; const ix = new Map(); let c = 0;
-  for (const [n, x, y, w] of L) { const s = R.snap([x, y], { max: 8 }); if (!s || R.name[s.e] && !(R.fl[s.e] & 32)) continue; let i = ix.get(n); if (i == null) { i = R.names.indexOf(n); if (i < 0) { if (R.names.length > 65000) break; i = R.names.push(n) - 1; } ix.set(n, i); } R.name[s.e] = i + 1; w ? R.fl[s.e] &= ~32 : R.fl[s.e] |= 32; S.data.my.features.push({ type: 'Feature', properties: { n }, geometry: { type: 'LineString', coordinates: R.geom(s.e * 2) } }); c++; }
+function applyKad(L = KAD) {                    // rasmiy nomlarni yo'l tarmog'iga qo'yish
+  const R = S.roads; if (!L.length) return 0; const ix = new Map(); let c = 0;
+  for (const [n, x, y, w] of L) { const s = R.snap([x, y], { max: 8 }); if (!s || R.name[s.e] && !(R.fl[s.e] & 32)) continue; let i = ix.get(n); if (i == null) { i = R.names.indexOf(n); if (i < 0) { if (R.names.length > 65000) break; i = R.names.push(n) - 1; } ix.set(n, i); } R.name[s.e] = i + 1; w ? R.fl[s.e] &= ~32 : R.fl[s.e] |= 32; R.fl[s.e] |= 64; S.data.my.features.push({ type: 'Feature', properties: { n }, geometry: { type: 'LineString', coordinates: R.geom(s.e * 2) } }); c++; }
   return c;
 }
 let kadBusy = false, kadRep = null;
+function kadAdd(N) { const have = kadAdd.h?.n === KAD ? kadAdd.h.s : (kadAdd.h = { n: KAD, s: new Set(KAD.map(k => kkey(k[1], k[2]))) }).s, A = []; for (const x of N) { const k = kkey(+x.p[0].toFixed(6), +x.p[1].toFixed(6)); if (have.has(k)) continue; have.add(k); const r = [x.n, +x.p[0].toFixed(6), +x.p[1].toFixed(6), x.w]; KAD.push(r); A.push(r); } if (A.length) { applyKad(A); setData('my', S.data.my); } return A; }
 async function kadRun(p, m = 4000) {
   if (kadBusy) return; kadBusy = true; const step = t => { const e = $('k-st'); if (e) e.textContent = t; }, rep = kadRep = { sana: new Date().toISOString(), portal: KB };
   try {
@@ -103,17 +111,42 @@ async function kadRun(p, m = 4000) {
     let rec = []; for (const l of L.slice(0, 2)) { rec = rec.concat(await kadFetch(l, p, m, step)); if (rec.length > 300) break; } rep.yozuv = rec.length; step('Koʻchalarga joylanmoqda…'); await sleep(30);
     const { N, ok, all } = kadAssign(rec); rep.natija = { yangi: N.length, mos: ok, tekshirilgan: all };
     if (all >= 10 && ok / all < .5) { step(`Maʼlum koʻchalarda atigi ${Math.round(ok / all * 100)}% mos keldi, shuning uchun qoʻyilmadi. Hisobotni yuboring.`); return; }
-    const K = store.get('kad', []), have = new Set(K.map(k => k[1].toFixed(4) + k[2].toFixed(4))); for (const x of N) if (!have.has(x.p[0].toFixed(4) + x.p[1].toFixed(4))) K.push([x.n, +x.p[0].toFixed(6), +x.p[1].toFixed(6), x.w]);
-    localStorage.setItem('sx-kad', JSON.stringify(K)); loadMyNames(); const st = new Set(N.map(x => x.n)).size; for (const n of new Set(N.map(x => x.n))) buildIndexAdd(n, N.find(x => x.n === n).p);
+    kadAdd(N); await saveKad(); const st = new Set(N.map(x => x.n)).size; for (const n of new Set(N.map(x => x.n))) buildIndexAdd(n, N.find(x => x.n === n).p);
     if (S.fix) showWhere(S.fix); step(N.length ? `${st} ta koʻchaga rasmiy nom qoʻyildi.${all ? ` Tekshiruv: maʼlum koʻchalarda ${Math.round(ok / all * 100)}% mos.` : ''}` : 'Bu atrofda yangi nom chiqmadi.');
   } catch (e) { rep.xato = e.name + ': ' + e.message; const net = e instanceof TypeError; if (net) rep.ochiq = await fetch(KB, { mode: 'no-cors', signal: AbortSignal.timeout(9000) }).then(() => 'server javob beradi, lekin brauzerga ruxsat bermaydi (CORS)', () => 'server javob bermadi'); step(net ? `Portalga ulanib boʻlmadi: ${rep.ochiq}. Hisobotni yuboring.` : `Olinmadi: ${e.message}. Hisobotni yuborishingiz mumkin.`); console.warn('kadastr', e); }
-  finally { kadBusy = false; const b = $('k-rep'); if (b) b.hidden = false; }
+  finally { kadBusy = false; }
 }
+const GX = .036, GY = .027;                     // ~3 km kataklar
+function kadCells(c) {                          // tumanda nomsiz ko'chasi bor kataklar, zichidan boshlab
+  const R = S.roads, G = new Map(); for (let e = 0; e < R.ne; e++) { if (R.cls[e] >= 8 || R.cls[e] < 3 || R.name[e] && !(R.fl[e] & 32)) continue; const g = R.geom(e * 2), p = g[g.length >> 1]; if (p[0] < c.b[0] || p[0] > c.b[2] || p[1] < c.b[1] || p[1] > c.b[3]) continue; const k = Math.floor(p[0] / GX) + ',' + Math.floor(p[1] / GY); let z = G.get(k); if (!z) G.set(k, z = { k, n: 0, p }); z.n++; }
+  return [...G.values()].filter(z => { const [x, y] = z.k.split(',').map(Number); z.c = [(x + .5) * GX, (y + .5) * GY]; return z.n >= 3 && (inCounty(z.p, c) || inCounty(z.c, c)); }).sort((a, b) => b.n - a.n);
+}
+async function kadDistrict(c) {
+  if (kadBusy) return; kadBusy = true; kadStop = false; let quiet = 0; const rep = kadRep = { sana: new Date().toISOString(), portal: KB, tuman: c.n }, show = t => { kadMsg = t; const e = $('k-st'); if (e) e.textContent = t; else if (!$('nav').offsetParent && quiet++ % 3 === 0) note(t, 'info', 3500); }, names = new Set(); let ok = 0, all = 0, bad = 0, done = 0, err = ''; const start = KAD.length;
+  try {
+    if (!navigator.onLine) throw new Error('internet yoʻq'); keepAwake(); await ensureRoads([c.r]); const me = S.fix?.p && inCounty(S.fix.p, c) ? S.fix.p : null, Z = kadCells(c), T = Z.filter(z => !kadDone.has(z.k)); if (!T.length) return show(`${c.n}: hamma katak olingan. Kadastrdan jami ${KAD.length} boʻlak.`);
+    const L = await kadDiscover(me || T[0].c, show, rep); rep.tanlangan = L; if (!L.length) return show('Koʻcha nomi bor qatlam topilmadi. Hisobotni yuboring.');
+    for (const z of T) {
+      if (kadStop) break; const m = GX / 2 * kx(z.c[1]) + 120; let rec = null;
+      for (let t = 0; t < 3 && !rec && !kadStop; t++) try { rec = []; for (const l of L.slice(0, 2)) { rec = rec.concat(await kadFetch(l, z.c, m, () => {})); if (rec.length > 60) break; } } catch (e) { rec = null; err = e instanceof TypeError ? 'aloqa uzildi' : e.message; if (t < 2) { show(`${c.n}: aloqa uzildi, qayta urinilmoqda…`); await sleep(1200 * 3 ** t); } }
+      if (!rec) { if (++bad >= 3) break; continue; } bad = 0; const r = kadAssign(rec); ok += r.ok; all += r.all; if (all >= 120 && ok / all < .35) { err = `maʼlum koʻchalarda atigi ${Math.round(ok / all * 100)}% mos`; break; }
+      for (const x of kadAdd(r.N)) names.add(x[0]); kadDone.add(z.k); done++; if (done % 4 === 0) await saveKad();
+      show(`${c.n}: ${done} / ${T.length} katak, ${names.size} ta koʻcha nomlandi. Ilovani yopmang.`); await sleep(350);
+    }
+    await saveKad(); for (const n of names) { const k = KAD.findLast(k => k[0] === n); buildIndexAdd(n, [k[1], k[2]]); } if (S.fix) showWhere(S.fix);
+    rep.natija = { katak: done, jami: T.length, yangi: KAD.length - start, koʻcha: names.size, mos: ok, tekshirilgan: all, xato: err }; const q = all >= 10 ? ` Tekshiruv: maʼlum koʻchalarda ${Math.round(ok / all * 100)}% mos.` : '';
+    show(done === T.length ? `Tayyor! ${c.n}da ${names.size} ta koʻcha nomlandi.${q} “Nomlarni ulashish”ni bosib menga yuboring, hammaga doimiy qoʻshaman.` : `${done} / ${T.length} katak olindi, ${names.size} ta koʻcha.${kadStop ? ' Toʻxtatildi' : ' Portal toʻxtab qoldi (' + err + ')'}. Tugmani yana bossangiz, qolgan joyidan davom etadi.`);
+  } catch (e) { rep.xato = e.name + ': ' + e.message; await saveKad(); show(`Olinmadi: ${e.message}. Olinganlari saqlandi, qayta bossangiz davom etadi.`); console.warn('kadastr', e); }
+  finally { kadBusy = false; kadButtons(); }
+}
+function kadButtons() { const g = $('k-all'), s = $('k-go'), r = $('k-rep'); if (!g) return; g.textContent = kadBusy ? 'Toʻxtatish' : g.dataset.t; s.disabled = kadBusy; r.hidden = !kadRep; const e = $('k-st'); if (e && kadMsg) e.textContent = kadMsg; }
 async function shareText(name, txt) { const f = new File([txt], name, { type: 'application/json' }); try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); await navigator.clipboard.writeText(txt); note('Nusxalandi, endi xabarga qoʻying.', 'info', 4000); } catch (e) { if (e.name !== 'AbortError') note('Ulashib boʻlmadi.', 'info', 3000); } }
 async function namesSheet() {
-  const sh = $('sheet'); sh.dataset.v = ''; await loadOff(); const mine = store.get('names', []).length, kad = store.get('kad', []).length, all = (OFF || []).reduce((a, o) => a + o.s.length, 0);
-  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>Koʻcha nomlari</h2><p>Hokimlik va kengash qarorlaridan ${all.toLocaleString('ru')} ta rasmiy koʻcha olingan. Nomi yangi boʻlgani uchun lavha yoki Yandexda eski nom turgan boʻlishi mumkin.${mine ? ` Siz nomlagan: ${mine}.` : ''}${kad ? ` Kadastrdan: ${kad} boʻlak.` : ''}</p><p><b>Kadastr portali (sinov).</b> Atrofingizdagi 4 km uchun rasmiy manzillar olinadi. Portal faqat Oʻzbekistondan ochiladi, unga shu hudud chegarasi yuboriladi.</p><p id="k-st" class="kst"></p><div class="acts"><button class="p" id="k-go">Atrofimni nomlash</button><button id="k-rep" ${kadRep ? '' : 'hidden'}>Hisobotni yuborish</button><button id="k-sh">Nomlarni ulashish</button></div>`;
-  sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true;
-  $('k-go').onclick = async e => { e.target.disabled = true; await kadRun(S.fix?.p || S.map.getCenter().toArray()); const b = $('k-go'); if (b) b.disabled = false; };
-  $('k-rep').onclick = () => shareText('kadastr-hisobot.json', JSON.stringify(kadRep, null, 1)); $('k-sh').onclick = () => shareText('kocha-nomlari.json', JSON.stringify({ men: store.get('names', []), kadastr: store.get('kad', []) }));
+  const sh = $('sheet'); sh.dataset.v = ''; await loadOff(); const mine = store.get('names', []).length, all = (OFF || []).reduce((a, o) => a + o.s.length, 0), at = S.fix?.p || S.map.getCenter().toArray(), c = county(at);
+  sh.innerHTML = `<button class="x" aria-label="Yopish">×</button><h2>Koʻcha nomlari</h2><p>Qarorlardan ${all.toLocaleString('ru')} ta rasmiy koʻcha olingan. Lavha yoki Yandexda eski nom turgan boʻlishi mumkin.${mine ? ` Siz nomlagan: ${mine}.` : ''}${KAD.length ? ` Kadastrdan: ${KAD.length} boʻlak.` : ''}</p><p><b>Kadastr portali.</b> Rasmiy uy manzillaridan koʻcha nomini oladi. Portalga faqat hudud chegarasi yuboriladi. Butun tuman bir necha daqiqa oladi, Wi-Fi tavsiya etiladi.</p><p id="k-st" class="kst"></p><div class="acts">${c ? `<button class="p" id="k-all" data-t="Butun ${esc(c.n)}ni nomlash"></button>` : '<button id="k-all" hidden></button>'}<button id="k-go">Atrofim (4 km)</button><button id="k-sh">Nomlarni ulashish</button><button id="k-rep" hidden>Hisobotni yuborish</button></div>`;
+  sh.hidden = false; sh.querySelector('.x').onclick = () => sh.hidden = true; kadButtons();
+  $('k-all').onclick = () => { if (kadBusy) { kadStop = true; $('k-st').textContent = 'Toʻxtatilmoqda…'; return; } kadDistrict(c); kadButtons(); };
+  $('k-go').onclick = async () => { const t = kadRun(at); kadButtons(); await t; kadMsg = $('k-st')?.textContent || ''; kadButtons(); };
+  $('k-rep').onclick = () => shareText('kadastr-hisobot.json', JSON.stringify(kadRep, null, 1)); $('k-sh').onclick = () => shareText('kocha-nomlari.json', JSON.stringify({ v: 2, sana: new Date().toISOString().slice(0, 10), men: store.get('names', []), kadastr: KAD }));
 }
+loadKad();
