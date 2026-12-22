@@ -32,15 +32,18 @@ class Pack {                                   // bitta fayl; k = nom@versiya
     if (this.ok || await this.load()) return;
     const st = await DB.get('f', this.k) || { n: 0 }; let i = st.n;
     if (i * CH < this.size) {
-      const r = await fetch(this.url, { headers: i ? { Range: `bytes=${i * CH}-` } : {}, signal: ctl?.signal }); if (!r.ok) throw new Error(this.name + ' ' + r.status); if (i && r.status !== 206) i = 0;
+      const ab = new AbortController(), stop = () => ab.abort(new DOMException('bekor', 'AbortError')); ctl?.signal.addEventListener('abort', stop); let st0; const alive = () => { clearTimeout(st0); st0 = setTimeout(() => ab.abort(new Error('aloqa osilib qoldi')), 20000); }; alive();
+      try {
+      const r = await fetch(this.url, { headers: i ? { Range: `bytes=${i * CH}-` } : {}, signal: ab.signal }); if (!r.ok) throw new Error(this.name + ' ' + r.status); if (i && r.status !== 206) i = 0;
       const rd = r.body.getReader(); let buf = new Uint8Array(CH), n = 0, all = i * CH;
       const flush = async len => { await DB.put('b', `${this.k}/${pad5(i)}`, buf.slice(0, len).buffer); i++; if (i % 4 === 0) await DB.put('f', this.k, { n: i }); };
-      for (;;) { const { done, value } = await rd.read(); if (done) break; let p = 0; while (p < value.length) { const m = Math.min(CH - n, value.length - p); buf.set(value.subarray(p, p + m), n); n += m; p += m; if (n === CH) { await flush(CH); n = 0; } } all += value.length; prog?.(all); }
+      for (;;) { const { done, value } = await rd.read(); if (done) break; alive(); let p = 0; while (p < value.length) { const m = Math.min(CH - n, value.length - p); buf.set(value.subarray(p, p + m), n); n += m; p += m; if (n === CH) { await flush(CH); n = 0; } } all += value.length; prog?.(all); }
       if (n) await flush(n); if (all !== this.size) { if (all > this.size) await DB.delFile(this.k); throw new Error(this.name + ': hajm mos emas'); }
+      } finally { clearTimeout(st0); }
     }
     await DB.put('f', this.k, { n: i, done: true }); this.ok = true;
   }
-  async whole() { if (this.ok) return (await this.getBytes(0, this.size)).data; const r = await fetch(this.url); if (!r.ok) throw new Error(this.name + ' ' + r.status); const b = await r.arrayBuffer(); if (b.byteLength !== this.size) throw new Error(this.name + ': boshqa nashr'); return b; }
+  async whole() { if (this.ok) return (await this.getBytes(0, this.size)).data; const r = await fetch(this.url, { signal: AbortSignal.timeout(40000) }); if (!r.ok) throw new Error(this.name + ' ' + r.status); const b = await r.arrayBuffer(); if (b.byteLength !== this.size) throw new Error(this.name + ': boshqa nashr'); return b; }
   async unzip() { return new Response(new Blob([await this.whole()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
   async remove() { await DB.delFile(this.k); this.ok = false; this.mem.clear(); }
 }

@@ -46,7 +46,7 @@ const packFiles = (p, sat) => [...p.f, ...(sat ? p.s || [] : [])].map(n => F[n])
 const packOk = (p, sat) => packFiles(p, sat).every(f => f.ok);
 const mb = b => Math.max(1, Math.round(b / 1e6)) + ' MB', packSize = (p, sat) => packFiles(p, sat).reduce((a, f) => a + f.size, 0);
 let dl = null;                                  // {k, ctl, done, all}
-const dlQueue = [];
+const dlQueue = [], tries = new Map();
 async function downloadPack(k, sat, quiet) {
   if (dlQueue.some(q => q.k === k && q.sat === sat) || dl?.k === k && dl.sat === sat) return; dlQueue.push({ k, sat, quiet }); if (dl) return;
   while (dlQueue.length) {
@@ -54,7 +54,11 @@ async function downloadPack(k, sat, quiet) {
     dl = { ...q, ctl: new AbortController(), done: 0, all: L.reduce((a, f) => a + f.size, 0) };
     try { let base = 0; for (const f of L) { await f.save(n => { dl.done = base + n; const t = `${p.nom}: ${Math.round(dl.done / 1e6)} / ${mb(dl.all)}`; const el = document.querySelector(`[data-pk="${q.k}"] i`); if (el) el.textContent = t.split(': ')[1]; else if (!$('nav').offsetParent) note('Oflayn xarita yuklanmoqda. ' + t, 'info'); }, dl.ctl); base += f.size; }
       note(`${p.nom} telefonga saqlandi. Internetsiz ham ishlaydi.`, 'info', 4000); navigator.storage?.persist?.();
-    } catch (e) { if (e.name !== 'AbortError') { console.warn(e); note(e.name === 'QuotaExceededError' ? 'Telefonda joy yetmadi.' : `${p.nom}: yuklash uzildi. Internet qaytganda davom etadi.`, 'info', 5000); addEventListener('online', () => downloadPack(q.k, q.sat, true), { once: true }); } }
+      tries.delete(q.k); if (S.fix && !S.route) ensureRoads(regionsNear(S.fix.p));
+    } catch (e) { if (e.name !== 'AbortError') { // aloqa uzilsa: 3, 6, 12... soniyada o'zi davom ettiradi
+      const n = (tries.get(q.k) || 0) + 1, full = e.name === 'QuotaExceededError'; tries.set(q.k, n); console.warn('yuklash uzildi', q.k, n, e.message);
+      if (full) note('Telefonda joy yetmadi.', 'info', 6000); else { if (n > 1) note(`${p.nom}: aloqa uzildi, yuklash davom ettiriladi.`, 'info', 4000); const go = () => { clearTimeout(t); removeEventListener('online', go); downloadPack(q.k, q.sat, true); }, t = setTimeout(go, Math.min(60000, 1500 * 2 ** n)); addEventListener('online', go); }
+    } }
     dl = null; if (!$('sheet').hidden && $('sheet').dataset.v === 'packs') packsSheet();
   }
 }
@@ -191,7 +195,8 @@ function setData(k, d) { S.data[k] = d; S.map.getSource(k)?.setData(d); }
 let areaAt = null;
 async function areaCheck(f, first) {            // yangi viloyatga kirganda uning ko'chalari o'zi yuklanadi
   if (!first && areaAt && dist(areaAt, f.p) < 3000) return; areaAt = f.p; const R = regionsNear(f.p); if (!R.length) return;
-  await ensureRoads(R); if (first && !S.sim) { const L = [...new Set(['baza', ...regionsNear(f.p, 0)])]; for (const k of L) if (!packOk(region(k), false)) downloadPack(k, false, true); }
+  if (first && !S.sim) for (const k of new Set(['baza', ...regionsNear(f.p, 0)])) if (!packOk(region(k), false)) downloadPack(k, false, true);
+  await ensureRoads(R);
 }
 let watchId;
 function startGps() {
